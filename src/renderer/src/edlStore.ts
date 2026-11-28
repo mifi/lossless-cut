@@ -4,6 +4,7 @@ import invariant from 'tiny-invariant';
 import { ZodError } from 'zod';
 
 import { parseSrtToSegments, formatSrt, parseCuesheet, parseXmeml, parseFcpXml, parseCsv, parseCutlist, parsePbf, parseEdl, formatCsvHuman, formatTsvHuman, formatCsvFrames, formatCsvSeconds, parseCsvTime, getFrameValParser, parseDvAnalyzerSummaryTxt, parseOtio } from './edlFormats';
+import parseKdenlive from './kdenlive';
 import { askForYouTubeInput, showOpenDialog } from './dialogs';
 import { getOutPath } from './util';
 import type { EdlExportType, EdlFileType, EdlImportType, GetFrameCount, LlcProject, SegmentBase, StateSegment } from './types';
@@ -129,6 +130,10 @@ export async function loadOtio(path: string) {
   return parseOtio(JSON.parse(await readFile(path, 'utf8')));
 }
 
+async function loadKdenlive(path: string) {
+  return parseKdenlive(trimBom(await readFile(path, 'utf8')));
+}
+
 export async function readEdlFile({ type, path, fps }: {
   type: EdlFileType,
   path: string,
@@ -149,6 +154,7 @@ export async function readEdlFile({ type, path, fps }: {
   if (type === 'pbf') return loadPbf(path);
   if (type === 'srt') return loadSrt(path);
   if (type === 'otio') return loadOtio(path);
+  if (type === 'kdenlive') return loadKdenlive(path);
   if (type === 'llc') {
     const project = await loadLlcProject(path);
     return project.cutSegments;
@@ -169,6 +175,7 @@ export async function askForEdlImport({ type, fps, fileDuration, defaultPath }: 
   else if (type === 'edl') filters = [{ name: i18n.t('EDL'), extensions: ['*'] }];
   else if (type === 'dv-analyzer-summary-txt') filters = [{ name: i18n.t('DV Analyzer Summary.txt'), extensions: ['txt'] }];
   else if (type === 'srt') filters = [{ name: i18n.t('Subtitles (SRT)'), extensions: ['srt'] }];
+  else if (type === 'kdenlive') filters = [{ name: i18n.t('Kdenlive project'), extensions: ['kdenlive'] }];
   else if (type === 'llc') filters = [{ name: i18n.t('LosslessCut project'), extensions: ['llc'] }];
 
   const { canceled, filePaths } = await showOpenDialog({
