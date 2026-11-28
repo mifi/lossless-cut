@@ -149,6 +149,12 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
                 mainWindow.webContents.send('importEdlFile', 'otio');
               },
             },
+            {
+              label: esc(t('Kdenlive project')),
+              click() {
+                mainWindow.webContents.send('importEdlFile', 'kdenlive');
+              },
+            },
           ],
         },
         {
