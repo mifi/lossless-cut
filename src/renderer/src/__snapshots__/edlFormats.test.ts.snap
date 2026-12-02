@@ -12,6 +12,32 @@ Subtitle 2 line 2
 "
 `;
 
+exports[`formatFcpXml > matches snapshot 1`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.9">
+  <resources>
+    <format id="r1" frameDuration="1/25s"/>
+    <asset id="r2" name="My Video.mp4" start="0s" duration="1500/25s" hasVideo="1" hasAudio="1" format="r1">
+      <media-rep kind="original-media" src="file:///Users/me/Movies/My%20Video.mp4"/>
+    </asset>
+  </resources>
+  <library>
+    <event name="LosslessCut">
+      <project name="My Video.mp4">
+        <sequence format="r1" duration="113/25s" tcStart="0s" tcFormat="NDF">
+          <spine>
+            <asset-clip ref="r2" name="Intro" offset="0s" start="25/25s" duration="50/25s" format="r1"/>
+            <asset-clip ref="r2" name="A &amp; B &lt;test&gt;" offset="50/25s" start="250/25s" duration="63/25s" format="r1"/>
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>
+"
+`;
+
 exports[`otio 1`] = `
 [
   {
