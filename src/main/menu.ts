@@ -185,6 +185,12 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
               },
             },
             {
+              label: esc(t('Final Cut Pro FCPX / FCPXML')),
+              click() {
+                mainWindow.webContents.send('exportEdlFile', 'fcpxml');
+              },
+            },
+            {
               label: esc(t('Start times as YouTube Chapters')),
               click() {
                 mainWindow.webContents.send('exportYouTube');
