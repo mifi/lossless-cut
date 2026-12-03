@@ -2336,9 +2336,22 @@ function App() {
   const tryExportEdlFile = useCallback(async (type: EdlExportType) => {
     if (!checkFileOpened() || selectedSegments.length === 0) return;
     await withErrorHandling(async () => {
-      await exportEdlFile({ type, cutSegments: selectedSegments, customOutDir, filePath, getFrameCount });
+      await exportEdlFile({
+        type,
+        cutSegments: selectedSegments,
+        customOutDir,
+        filePath,
+        getFrameCount,
+        media: {
+          fps: detectedFps,
+          duration: fileDuration,
+          hasVideo: getRealVideoStreams(mainCopiedStreams).length > 0,
+          hasAudio: getAudioStreams(mainCopiedStreams).length > 0,
+          audioChannels: audioStreams.length === 1 ? audioStreams[0]?.channels : undefined,
+        },
+      });
     }, i18n.t('Failed to export project'));
-  }, [checkFileOpened, customOutDir, filePath, getFrameCount, selectedSegments, withErrorHandling]);
+  }, [audioStreams, checkFileOpened, customOutDir, detectedFps, fileDuration, filePath, getFrameCount, mainCopiedStreams, selectedSegments, withErrorHandling]);
 
   const importEdlFile = useCallback(async (type: EdlImportType) => {
     if (!checkFileOpened()) return;

@@ -44,6 +44,10 @@ Tracks are different from segments, in that the tracks run in parallel. For exam
 
 LosslessCut default project file `.llc` is in a JSON5 format. It contains information about the segments in your timeline. LosslessCut also allows importing/exporting your project (segments) in a variety of file formats. See [list of supported formats](https://github.com/mifi/lossless-cut/issues/1340).
 
+### OpenTimelineIO
+
+To continue editing in another application, choose **File → Export project → OpenTimelineIO**. The timeline references the original file and places the selected segments back to back in list order. Cuts snap to the nearest source frame. Markers are skipped. The export includes one video track and one audio track when the corresponding tracks of the source file are enabled. For a file with multiple streams of the same kind, the receiving editor chooses the stream.
+
 ### CSV files
 
 - The CSV export/import function takes CSV files with one cut segment on each line. Each line contains three columns: `segment start`, `segment end`, `label`.
