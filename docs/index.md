@@ -46,7 +46,7 @@ LosslessCut default project file `.llc` is in a JSON5 format. It contains inform
 
 ### OpenTimelineIO
 
-To continue editing in another application, choose **File → Export project → OpenTimelineIO**. The timeline references the original file and places the selected segments back to back in list order. Cuts snap to the nearest source frame. Markers are skipped. The export includes one video track and one audio track when the corresponding tracks of the source file are enabled. The receiving editor chooses the streams within that file.
+To continue editing in another application, choose **File → Export project → OpenTimelineIO**. The timeline references the original file and places the selected segments back to back in list order. Cuts snap to the nearest source frame. Markers are skipped. The export includes one video track and one audio track when the corresponding tracks of the source file are enabled. For a file with multiple streams of the same kind, the receiving editor chooses the stream.
 
 ### CSV files
 

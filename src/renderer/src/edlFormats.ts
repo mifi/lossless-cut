@@ -590,6 +590,7 @@ export function parseOtio(data: unknown): SegmentBase[] {
 }
 
 export interface OtioMedia {
+  audioChannels: number | undefined,
   fps: number | undefined,
   duration: number | undefined,
   hasVideo: boolean,
@@ -635,6 +636,25 @@ export function formatOtio({ cutSegments, filePath, fileName, media }: { cutSegm
   });
   if (clips.length === 0) throw new UserFacingError(i18n.t('No segments to export.'));
 
+  // Resolve otherwise interprets mono clips as stereo, with silence on the right.
+  const channels = Array.from({ length: media.audioChannels ?? 0 }, (_, index) => ({ 'Source Track ID': 0, 'Source Channel ID': index }));
+  const tracks = kinds.map((kind) => ({
+    OTIO_SCHEMA: 'Track.1',
+    ...item,
+    kind,
+    name: kind,
+    source_range: null,
+    children: clips.map((clip, index) => ({
+      ...clip,
+      metadata: {
+        Resolve_OTIO: {
+          ...(hasVideo && hasAudio && { 'Link Group ID': index + 1 }),
+          ...(kind === 'Audio' && channels.length > 0 && { Channels: channels }),
+        },
+      },
+    })),
+  }));
+
   return JSON.stringify({
     OTIO_SCHEMA: 'Timeline.1',
     metadata: {},
@@ -645,7 +665,7 @@ export function formatOtio({ cutSegments, filePath, fileName, media }: { cutSegm
       ...item,
       name: 'tracks',
       source_range: null,
-      children: kinds.map((kind) => ({ OTIO_SCHEMA: 'Track.1', ...item, kind, name: kind, source_range: null, children: clips })),
+      children: tracks,
     },
   }, null, 2);
 }
