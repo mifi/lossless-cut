@@ -13,9 +13,10 @@ import type { HandleError } from '../contexts';
 
 const toObj = (map: Frame[]) => Object.fromEntries(map.map((frame) => [frame.time, frame]));
 
-function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, detectedFps, ffmpegExtractWindow, maxKeyframes, currentCutSegOrWholeTimeline, setWorking, setMaxKeyframes, handleError }: {
+function useKeyframes({ keyframesEnabled, filePath, fileStartTime, commandedTime, videoStream, detectedFps, ffmpegExtractWindow, maxKeyframes, currentCutSegOrWholeTimeline, setWorking, setMaxKeyframes, handleError }: {
   keyframesEnabled: boolean,
   filePath: string | undefined,
+  fileStartTime: number,
   commandedTime: number,
   videoStream: FFprobeStream | undefined,
   detectedFps: number | undefined,
@@ -48,7 +49,7 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
   const findNearestKeyFrameTime = useCallback(({ time, direction }: { time: number, direction: number }) => ffmpegFindNearestKeyFrameTime({ frames: neighbouringKeyFrames, time, direction }), [neighbouringKeyFrames]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => setNeighbouringKeyFrames({}), [filePath, videoStream]);
+  useEffect(() => setNeighbouringKeyFrames({}), [filePath, fileStartTime, videoStream]);
 
   useDebounceOld(() => {
     let aborted = false;
@@ -60,7 +61,7 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
       if (!shouldRun) return;
 
       try {
-        const promise = readFramesAroundTime({ filePath, aroundTime: commandedTime, streamIndex: videoStream.index, window: ffmpegExtractWindow });
+        const promise = readFramesAroundTime({ filePath, fileStartTime, aroundTime: commandedTime, streamIndex: videoStream.index, window: ffmpegExtractWindow });
         readingKeyframesPromise.current = promise;
         const newFrames = await promise;
         if (aborted) return;
@@ -87,7 +88,7 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
       aborted = true;
     };
     // NOTE: you have to manually pass dependencies here, eslint doesn't recognize it
-  }, 500, [keyframesEnabled, filePath, commandedTime, videoStream, ffmpegExtractWindow, maxKeyframes]);
+  }, 500, [keyframesEnabled, filePath, fileStartTime, commandedTime, videoStream, ffmpegExtractWindow, maxKeyframes]);
 
   const readAllKeyframes = useCallback(async () => {
     const { start, end } = currentCutSegOrWholeTimeline;
@@ -95,7 +96,7 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
     if (!filePath || !videoStream) return;
     try {
       setWorking({ text: t('Reading all keyframes') });
-      const newFrames = await readFrames({ filePath, from: start, to: end, streamIndex: videoStream.index });
+      const newFrames = await readFrames({ filePath, fileStartTime, from: start, to: end, streamIndex: videoStream.index });
       const newKeyFrames = newFrames.filter((frame) => frame.keyframe);
       setNeighbouringKeyFrames(toObj(newKeyFrames));
       setMaxKeyframes(newKeyFrames.length);
@@ -104,7 +105,7 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
     } finally {
       setWorking(undefined);
     }
-  }, [currentCutSegOrWholeTimeline, filePath, handleError, setMaxKeyframes, setWorking, t, videoStream]);
+  }, [currentCutSegOrWholeTimeline, filePath, fileStartTime, handleError, setMaxKeyframes, setWorking, t, videoStream]);
 
 
   return {
