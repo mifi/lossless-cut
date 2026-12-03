@@ -3,7 +3,8 @@ import i18n from 'i18next';
 import invariant from 'tiny-invariant';
 import { ZodError } from 'zod';
 
-import { parseSrtToSegments, formatSrt, parseCuesheet, parseXmeml, parseFcpXml, parseCsv, parseCutlist, parsePbf, parseEdl, formatCsvHuman, formatTsvHuman, formatCsvFrames, formatCsvSeconds, parseCsvTime, getFrameValParser, parseDvAnalyzerSummaryTxt, parseOtio } from './edlFormats';
+import { parseSrtToSegments, formatSrt, parseCuesheet, parseXmeml, parseFcpXml, parseCsv, parseCutlist, parsePbf, parseEdl, formatCsvHuman, formatTsvHuman, formatCsvFrames, formatCsvSeconds, parseCsvTime, getFrameValParser, parseDvAnalyzerSummaryTxt, parseOtio, formatOtio } from './edlFormats';
+import type { OtioMedia } from './edlFormats';
 import { askForYouTubeInput, showOpenDialog } from './dialogs';
 import { getOutPath } from './util';
 import type { EdlExportType, EdlFileType, EdlImportType, GetFrameCount, LlcProject, SegmentBase, StateSegment } from './types';
@@ -182,8 +183,34 @@ export async function askForEdlImport({ type, fps, fileDuration, defaultPath }: 
   return readEdlFile({ type, path: firstFilePath, fps });
 }
 
-export async function exportEdlFile({ type, cutSegments, customOutDir, filePath, getFrameCount }: {
+function getEdlExportFilter(type: EdlExportType) {
+  switch (type) {
+    case 'csv':
+    case 'csv-human':
+    case 'csv-frames': {
+      return { name: i18n.t('CSV files'), extensions: ['csv', 'txt'] };
+    }
+    case 'tsv-human': {
+      return { name: i18n.t('TXT files'), extensions: ['tsv', 'txt'] };
+    }
+    case 'srt': {
+      return { name: i18n.t('Subtitles (SRT)'), extensions: ['srt', 'txt'] };
+    }
+    case 'llc': {
+      return { name: i18n.t('LosslessCut project'), extensions: ['llc', 'llc'] };
+    }
+    case 'otio': {
+      return { name: i18n.t('OpenTimelineIO'), extensions: ['otio'] };
+    }
+    default: {
+      throw new Error(`Invalid export type: ${type satisfies never}`);
+    }
+  }
+}
+
+export async function exportEdlFile({ type, cutSegments, customOutDir, filePath, getFrameCount, media }: {
   type: EdlExportType,
+  media: OtioMedia,
   cutSegments: StateSegment[],
   customOutDir?: string | undefined,
   filePath?: string | undefined,
@@ -191,36 +218,10 @@ export async function exportEdlFile({ type, cutSegments, customOutDir, filePath,
 }) {
   invariant(filePath != null);
 
-  let filters: { name: string, extensions: string[] }[] | undefined;
-  let ext: string | undefined;
-  switch (type) {
-    case 'csv':
-    case 'csv-human':
-    case 'csv-frames': {
-      ext = 'csv';
-      filters = [{ name: i18n.t('CSV files'), extensions: [ext, 'txt'] }];
-      break;
-    }
-    case 'tsv-human': {
-      ext = 'tsv';
-      filters = [{ name: i18n.t('TXT files'), extensions: [ext, 'txt'] }];
-      break;
-    }
-    case 'srt': {
-      ext = 'srt';
-      filters = [{ name: i18n.t('Subtitles (SRT)'), extensions: [ext, 'txt'] }];
-      break;
-    }
-    case 'llc': {
-      ext = 'llc';
-      filters = [{ name: i18n.t('LosslessCut project'), extensions: [ext, 'llc'] }];
-      break;
-    }
-  }
+  const filter = getEdlExportFilter(type);
+  const defaultPath = getOutPath({ filePath, customOutDir, fileName: `${basename(filePath)}.${filter.extensions[0]}` });
 
-  const defaultPath = getOutPath({ filePath, customOutDir, fileName: `${basename(filePath)}.${ext}` });
-
-  const { canceled, filePath: savePath } = await dialog.showSaveDialog({ defaultPath, title: i18n.t('Export project'), ...(filters != null && { filters }) });
+  const { canceled, filePath: savePath } = await dialog.showSaveDialog({ defaultPath, title: i18n.t('Export project'), filters: [filter] });
   if (canceled || !savePath) return;
   console.log('Saving', type, savePath);
   // eslint-disable-next-line unicorn-js/prefer-switch
@@ -230,4 +231,5 @@ export async function exportEdlFile({ type, cutSegments, customOutDir, filePath,
   else if (type === 'csv-frames') await saveCsvFrames({ path: savePath, cutSegments, getFrameCount });
   else if (type === 'llc') await saveLlcProject({ savePath, mediaFilePath: filePath, cutSegments });
   else if (type === 'srt') await saveSrt(savePath, cutSegments);
+  else if (type === 'otio') await writeFile(savePath, formatOtio({ cutSegments, filePath, fileName: basename(filePath), media }));
 }

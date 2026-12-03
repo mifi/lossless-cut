@@ -10,7 +10,7 @@ import type { ICueSheet, ITrack } from 'cue-parser/lib/types';
 import { z } from 'zod';
 
 import { formatDuration } from './util/duration';
-import { invertSegments, sortSegments } from './segments';
+import { filterNonMarkers, invertSegments, isDurationValid, sortSegments } from './segments';
 import type { GetFrameCount, SegmentBase, SegmentTags } from './types';
 import parseCmx3600 from './cmx3600';
 import { UserFacingError } from '../errors';
@@ -587,4 +587,65 @@ export function parseOtio(data: unknown): SegmentBase[] {
   });
 
   return segments;
+}
+
+export interface OtioMedia {
+  fps: number | undefined,
+  duration: number | undefined,
+  hasVideo: boolean,
+  hasAudio: boolean,
+}
+
+export function formatOtio({ cutSegments, filePath, fileName, media }: { cutSegments: SegmentBase[], filePath: string, fileName: string, media: OtioMedia }) {
+  const { fps, duration, hasVideo, hasAudio } = media;
+  invariant(fps != null && fps > 0, 'The loaded media has an unknown framerate');
+  invariant(isDurationValid(duration), 'The loaded media has an unknown duration');
+
+  const kinds: string[] = [];
+  if (hasAudio) kinds.push('Audio');
+  if (hasVideo) kinds.push('Video');
+  if (kinds.length === 0) throw new UserFacingError(i18n.t('No tracks selected for export'));
+
+  const rationalTime = (value: number) => ({ OTIO_SCHEMA: 'RationalTime.1', rate: fps, value });
+  const timeRange = (start: number, end: number) => ({
+    OTIO_SCHEMA: 'TimeRange.1', start_time: rationalTime(start), duration: rationalTime(end - start),
+  });
+  const item = { metadata: {}, effects: [], markers: [], enabled: true };
+  const reference = {
+    OTIO_SCHEMA: 'ExternalReference.1',
+    name: '',
+    metadata: {},
+    target_url: filePath,
+    available_range: timeRange(0, Math.round(duration * fps)),
+    available_image_bounds: null,
+  };
+
+  const clips = filterNonMarkers(cutSegments).map(({ start, end, name }) => {
+    const startFrame = Math.round(start * fps);
+    const endFrame = Math.round(end * fps);
+    invariant(endFrame > startFrame, 'An OTIO clip must span at least one frame');
+    return {
+      OTIO_SCHEMA: 'Clip.2',
+      ...item,
+      name: name || fileName,
+      source_range: timeRange(startFrame, endFrame),
+      media_references: { DEFAULT_MEDIA: reference },
+      active_media_reference_key: 'DEFAULT_MEDIA',
+    };
+  });
+  if (clips.length === 0) throw new UserFacingError(i18n.t('No segments to export.'));
+
+  return JSON.stringify({
+    OTIO_SCHEMA: 'Timeline.1',
+    metadata: {},
+    name: fileName,
+    global_start_time: rationalTime(0),
+    tracks: {
+      OTIO_SCHEMA: 'Stack.1',
+      ...item,
+      name: 'tracks',
+      source_range: null,
+      children: kinds.map((kind) => ({ OTIO_SCHEMA: 'Track.1', ...item, kind, name: kind, source_range: null, children: clips })),
+    },
+  }, null, 2);
 }
