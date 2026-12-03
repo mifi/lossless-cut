@@ -10,12 +10,13 @@ import { readFileSize } from './util';
 
 const mapVideoCodec = (codec: string) => ({ av1: 'libsvtav1' }[codec] ?? codec);
 
-export async function needsSmartCut({ path, desiredCutFrom, videoStream }: {
+export async function needsSmartCut({ path, fileStartTime, desiredCutFrom, videoStream }: {
   path: string,
+  fileStartTime: number,
   desiredCutFrom: number,
   videoStream: Pick<FFprobeStream, 'index'>,
 }) {
-  const readKeyframes = async (window: number) => readKeyframesAroundTime({ filePath: path, streamIndex: videoStream.index, aroundTime: desiredCutFrom, window });
+  const readKeyframes = async (window: number) => readKeyframesAroundTime({ filePath: path, streamIndex: videoStream.index, fileStartTime, aroundTime: desiredCutFrom, window });
 
   let keyframes = await readKeyframes(10);
 
