@@ -3,7 +3,7 @@ import i18n from 'i18next';
 import invariant from 'tiny-invariant';
 import { ZodError } from 'zod';
 
-import { parseSrtToSegments, formatSrt, parseCuesheet, parseXmeml, parseFcpXml, parseCsv, parseCutlist, parsePbf, parseEdl, formatCsvHuman, formatTsvHuman, formatCsvFrames, formatCsvSeconds, parseCsvTime, getFrameValParser, parseDvAnalyzerSummaryTxt, parseOtio } from './edlFormats';
+import { parseSrtToSegments, formatSrt, parseCuesheet, parseXmeml, parseFcpXml, parseCsv, parseCutlist, parsePbf, parseEdl, formatCsvHuman, formatTsvHuman, formatCsvFrames, formatCsvSeconds, parseCsvTime, getFrameValParser, parseDvAnalyzerSummaryTxt, parseOtio, parseMatroskaChapters, formatMatroskaChapters } from './edlFormats';
 import { askForYouTubeInput, showOpenDialog } from './dialogs';
 import { getOutPath } from './util';
 import type { EdlExportType, EdlFileType, EdlImportType, GetFrameCount, LlcProject, SegmentBase, StateSegment } from './types';
@@ -58,6 +58,10 @@ async function loadSrt(path: string) {
   return parseSrtToSegments(await readFile(path, 'utf8'));
 }
 
+async function loadMatroskaChapters(path: string) {
+  return parseMatroskaChapters(trimBom(await readFile(path, 'utf8')));
+}
+
 export async function saveCsv(path: string, cutSegments: SegmentBase[]) {
   await writeFile(path, formatCsvSeconds(cutSegments));
 }
@@ -80,6 +84,10 @@ export async function saveTsv(path: string, cutSegments: SegmentBase[]) {
 
 export async function saveSrt(path: string, cutSegments: SegmentBase[]) {
   await writeFile(path, formatSrt(cutSegments));
+}
+
+export async function saveMatroskaChapters(path: string, cutSegments: SegmentBase[]) {
+  await writeFile(path, formatMatroskaChapters(cutSegments));
 }
 
 export async function saveLlcProject({ savePath, mediaFilePath, cutSegments }: {
@@ -149,6 +157,7 @@ export async function readEdlFile({ type, path, fps }: {
   if (type === 'pbf') return loadPbf(path);
   if (type === 'srt') return loadSrt(path);
   if (type === 'otio') return loadOtio(path);
+  if (type === 'matroska-chapters') return loadMatroskaChapters(path);
   if (type === 'llc') {
     const project = await loadLlcProject(path);
     return project.cutSegments;
@@ -169,6 +178,7 @@ export async function askForEdlImport({ type, fps, fileDuration, defaultPath }: 
   else if (type === 'edl') filters = [{ name: i18n.t('EDL'), extensions: ['*'] }];
   else if (type === 'dv-analyzer-summary-txt') filters = [{ name: i18n.t('DV Analyzer Summary.txt'), extensions: ['txt'] }];
   else if (type === 'srt') filters = [{ name: i18n.t('Subtitles (SRT)'), extensions: ['srt'] }];
+  else if (type === 'matroska-chapters') filters = [{ name: i18n.t('Matroska chapters (XML)'), extensions: ['xml'] }];
   else if (type === 'llc') filters = [{ name: i18n.t('LosslessCut project'), extensions: ['llc'] }];
 
   const { canceled, filePaths } = await showOpenDialog({
@@ -211,6 +221,11 @@ export async function exportEdlFile({ type, cutSegments, customOutDir, filePath,
       filters = [{ name: i18n.t('Subtitles (SRT)'), extensions: [ext, 'txt'] }];
       break;
     }
+    case 'matroska-chapters': {
+      ext = 'xml';
+      filters = [{ name: i18n.t('Matroska chapters (XML)'), extensions: [ext] }];
+      break;
+    }
     case 'llc': {
       ext = 'llc';
       filters = [{ name: i18n.t('LosslessCut project'), extensions: [ext, 'llc'] }];
@@ -230,4 +245,5 @@ export async function exportEdlFile({ type, cutSegments, customOutDir, filePath,
   else if (type === 'csv-frames') await saveCsvFrames({ path: savePath, cutSegments, getFrameCount });
   else if (type === 'llc') await saveLlcProject({ savePath, mediaFilePath: filePath, cutSegments });
   else if (type === 'srt') await saveSrt(savePath, cutSegments);
+  else if (type === 'matroska-chapters') await saveMatroskaChapters(savePath, cutSegments);
 }
