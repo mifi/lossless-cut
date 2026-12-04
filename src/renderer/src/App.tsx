@@ -1391,10 +1391,10 @@ function App() {
 
   const loadEdlFile = useCallback(async ({ path, type, append = false }: { path: string, type: EdlFileType, append?: boolean }) => {
     console.log('Loading EDL file', type, path, append);
-    // cannot clamDuration because the duration is null (if no file loaded) or duration of a different file (if switching files)
-    // because of how react state works
-    loadCutSegments({ segments: await readEdlFile({ type, path, fps: detectedFps }), append });
-  }, [detectedFps, loadCutSegments]);
+    // An appended EDL belongs to the open media. Other project loads can be switching media.
+    const duration = type === 'edl' && append ? fileDuration : undefined;
+    loadCutSegments({ segments: await readEdlFile({ type, path, fps: detectedFps, fileDuration: duration }), append });
+  }, [detectedFps, fileDuration, loadCutSegments]);
 
   const loadSubtitleTrackToSegments = useCallback(async (streamId: number) => {
     invariant(filePath != null);
@@ -2336,9 +2336,9 @@ function App() {
   const tryExportEdlFile = useCallback(async (type: EdlExportType) => {
     if (!checkFileOpened() || selectedSegments.length === 0) return;
     await withErrorHandling(async () => {
-      await exportEdlFile({ type, cutSegments: selectedSegments, customOutDir, filePath, getFrameCount });
+      await exportEdlFile({ type, cutSegments: selectedSegments, customOutDir, filePath, getFrameCount, fileDuration });
     }, i18n.t('Failed to export project'));
-  }, [checkFileOpened, customOutDir, filePath, getFrameCount, selectedSegments, withErrorHandling]);
+  }, [checkFileOpened, customOutDir, fileDuration, filePath, getFrameCount, selectedSegments, withErrorHandling]);
 
   const importEdlFile = useCallback(async (type: EdlImportType) => {
     if (!checkFileOpened()) return;
