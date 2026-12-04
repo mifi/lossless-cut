@@ -149,6 +149,12 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
                 mainWindow.webContents.send('importEdlFile', 'otio');
               },
             },
+            {
+              label: esc(t('Matroska chapters (XML)')),
+              click() {
+                mainWindow.webContents.send('importEdlFile', 'matroska-chapters');
+              },
+            },
           ],
         },
         {
@@ -182,6 +188,12 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
               label: esc(t('Subtitles (SRT)')),
               click() {
                 mainWindow.webContents.send('exportEdlFile', 'srt');
+              },
+            },
+            {
+              label: esc(t('Matroska chapters (XML)')),
+              click() {
+                mainWindow.webContents.send('exportEdlFile', 'matroska-chapters');
               },
             },
             {
