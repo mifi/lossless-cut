@@ -3,7 +3,7 @@ import i18n from 'i18next';
 import invariant from 'tiny-invariant';
 import { ZodError } from 'zod';
 
-import { parseSrtToSegments, formatSrt, parseCuesheet, parseXmeml, parseFcpXml, parseCsv, parseCutlist, parsePbf, parseEdl, formatCsvHuman, formatTsvHuman, formatCsvFrames, formatCsvSeconds, parseCsvTime, getFrameValParser, parseDvAnalyzerSummaryTxt, parseOtio } from './edlFormats';
+import { parseSrtToSegments, formatSrt, parseCuesheet, parseXmeml, parseFcpXml, parseCsv, parseCutlist, parsePbf, parseEdl, formatCsvHuman, formatTsvHuman, formatCsvFrames, formatCsvSeconds, parseCsvTime, getFrameValParser, parseDvAnalyzerSummaryTxt, parseOtio, formatEdlCmx3600 } from './edlFormats';
 import { askForYouTubeInput, showOpenDialog } from './dialogs';
 import { getOutPath } from './util';
 import type { EdlExportType, EdlFileType, EdlImportType, GetFrameCount, LlcProject, SegmentBase, StateSegment } from './types';
@@ -182,17 +182,21 @@ export async function askForEdlImport({ type, fps, fileDuration, defaultPath }: 
   return readEdlFile({ type, path: firstFilePath, fps });
 }
 
-export async function exportEdlFile({ type, cutSegments, customOutDir, filePath, getFrameCount }: {
+export async function exportEdlFile({ type, cutSegments, customOutDir, filePath, getFrameCount, fps, fileDuration }: {
   type: EdlExportType,
   cutSegments: StateSegment[],
   customOutDir?: string | undefined,
   filePath?: string | undefined,
   getFrameCount: GetFrameCount,
+  fps: number | undefined,
+  fileDuration: number | undefined,
 }) {
   invariant(filePath != null);
 
   let filters: { name: string, extensions: string[] }[] | undefined;
   let ext: string | undefined;
+  let suffix = '';
+  let edlText: string | undefined;
   switch (type) {
     case 'csv':
     case 'csv-human':
@@ -211,6 +215,13 @@ export async function exportEdlFile({ type, cutSegments, customOutDir, filePath,
       filters = [{ name: i18n.t('Subtitles (SRT)'), extensions: [ext, 'txt'] }];
       break;
     }
+    case 'cmx3600': {
+      ext = 'edl';
+      suffix = '-cmx3600';
+      filters = [{ name: i18n.t('EDL'), extensions: [ext] }];
+      edlText = formatEdlCmx3600({ segments: cutSegments, fps, fileDuration, sourceFileName: basename(filePath) });
+      break;
+    }
     case 'llc': {
       ext = 'llc';
       filters = [{ name: i18n.t('LosslessCut project'), extensions: [ext, 'llc'] }];
@@ -218,11 +229,15 @@ export async function exportEdlFile({ type, cutSegments, customOutDir, filePath,
     }
   }
 
-  const defaultPath = getOutPath({ filePath, customOutDir, fileName: `${basename(filePath)}.${ext}` });
+  const defaultPath = getOutPath({ filePath, customOutDir, fileName: `${basename(filePath)}${suffix}.${ext}` });
 
   const { canceled, filePath: savePath } = await dialog.showSaveDialog({ defaultPath, title: i18n.t('Export project'), ...(filters != null && { filters }) });
   if (canceled || !savePath) return;
   console.log('Saving', type, savePath);
+  if (edlText != null) {
+    await writeFile(savePath, edlText);
+    return;
+  }
   // eslint-disable-next-line unicorn-js/prefer-switch
   if (type === 'csv') await saveCsv(savePath, cutSegments);
   else if (type === 'tsv-human') await saveTsv(savePath, cutSegments);
