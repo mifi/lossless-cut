@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import { getSuffixedOutPath, getOutDir, transferTimestamps, getSuffixedFileName, getOutPath, escapeRegExp, fsOperationWithRetry, assertFileExists } from '../util';
 import { getNumDigits, isDurationValid } from '../segments';
 
+import { showRefuseToOverwrite } from '../dialogs';
 import * as ffmpeg from '../ffmpeg';
 import type { FormatTimecode } from '../types';
 import type { CaptureFormat } from '../../../common/types';
@@ -25,13 +26,20 @@ function getFrameFromVideo(video: HTMLVideoElement, format: CaptureFormat, quali
   return dataUriToBuffer(dataUri);
 }
 
-export default ({ appendFfmpegCommandLog, formatTimecode, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart, fileDuration }: {
+export default ({ appendFfmpegCommandLog, formatTimecode, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart, fileDuration, enableOverwriteOutput }: {
   appendFfmpegCommandLog: (args: string[]) => void,
   formatTimecode: FormatTimecode,
   treatInputFileModifiedTimeAsStart: boolean,
   treatOutputFileModifiedTimeAsStart: boolean | undefined | null,
   fileDuration: number | undefined,
+  enableOverwriteOutput: boolean,
 }) => {
+  const ensureCanWriteFrame = useCallback(async (outPath: string) => {
+    if (enableOverwriteOutput || !(await mainApi.pathExists(outPath))) return true;
+    await showRefuseToOverwrite();
+    return false;
+  }, [enableOverwriteOutput]);
+
   const captureFramesRange = useCallback(async ({ customOutDir, filePath, fps, fromTime, toTime, estimatedMaxNumFiles, captureFormat, quality, filter, onProgress, outputTimestamps }: {
     customOutDir: string | undefined,
     filePath: string,
@@ -106,12 +114,13 @@ export default ({ appendFfmpegCommandLog, formatTimecode, treatInputFileModified
     const timecode = formatTimecode({ seconds: time, fileNameFriendly: true });
     const nameSuffix = `${timecode}.${captureFormat}`;
     const outPath = getSuffixedOutPath({ customOutDir, filePath, nameSuffix });
+    if (!(await ensureCanWriteFrame(outPath))) return undefined;
     const args = await ffmpeg.captureFrameToFile({ timestamp: time, videoPath: filePath, outPath, quality, captureFormat });
     appendFfmpegCommandLog(args);
 
     await transferTimestamps({ inPath: filePath, outPath, cutFrom: time, cutTo: time, duration: isDurationValid(fileDuration) ? fileDuration : undefined, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart });
     return outPath;
-  }, [appendFfmpegCommandLog, fileDuration, formatTimecode, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
+  }, [appendFfmpegCommandLog, ensureCanWriteFrame, fileDuration, formatTimecode, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
 
   const captureFrameFromTag = useCallback(async ({ customOutDir, filePath, time, captureFormat, quality, video }: {
     customOutDir?: string | undefined,
@@ -127,12 +136,13 @@ export default ({ appendFfmpegCommandLog, formatTimecode, treatInputFileModified
     const timecode = formatTimecode({ seconds: time, fileNameFriendly: true });
 
     const outPath = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: `${timecode}.${ext}` });
+    if (!(await ensureCanWriteFrame(outPath))) return undefined;
     // eslint-disable-next-line unicorn-js/no-unsafe-buffer-conversion -- TODO fix (new rule in @mifi/lint-config)
     await writeFile(outPath, new Uint8Array(dataUri.buffer));
 
     await transferTimestamps({ inPath: filePath, outPath, cutFrom: time, cutTo: time, duration: isDurationValid(fileDuration) ? fileDuration : undefined, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart });
     return outPath;
-  }, [fileDuration, formatTimecode, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
+  }, [ensureCanWriteFrame, fileDuration, formatTimecode, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
 
   const captureFrameToClipboard = useCallback(async ({ filePath, time, quality }: {
     filePath: string,
