@@ -123,7 +123,7 @@ export default ({ appendFfmpegCommandLog, formatTimecode, treatInputFileModified
   }) => {
     const dataUri = getFrameFromVideo(video, captureFormat, quality);
 
-    const ext = mime.extension(dataUri.type);
+    const ext = dataUri.type === 'image/jpeg' ? 'jpeg' : mime.extension(dataUri.type);
     const timecode = formatTimecode({ seconds: time, fileNameFriendly: true });
 
     const outPath = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: `${timecode}.${ext}` });
