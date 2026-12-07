@@ -42,6 +42,7 @@ The branches `stores/apple` and `stores/microsoft` point to the version that's c
 - *If Store-only hotfix release*
   - `git checkout master`
   - `git merge stores/apple` (or `stores/microsoft`)
+  - Remove the hotfix's `versions/x.y.z.md` and run `node script/generateVersions.ts`, so the What's New dialog of later releases doesn't show a store-only version to everyone (the store build already showed it)
 - Bump [snap version](https://snapcraft.io/losslesscut/releases)
 - Post the announcement to Discord, X, Bluesky, Mastodon and Instagram (see [Release announcement](#release-announcement))
 
