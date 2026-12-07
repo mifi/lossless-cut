@@ -8,7 +8,7 @@ import { app } from 'electron';
 // The app itself sees them at the normal path, but other programs (Explorer, Notepad) don't, so a path we hand to them
 // must point to where the file really is.
 // identityName (package.json build.appx) + "_" + the publisher ID (a hash of build.appx.publisher)
-const packageFamilyName = '57275mifi.no.LosslessCut_eg8x93dt4dxje';
+export const packageFamilyName = '57275mifi.no.LosslessCut_eg8x93dt4dxje';
 
 export default function devirtualizePath(path: string) {
   const localAppData = process.env['LOCALAPPDATA'];
