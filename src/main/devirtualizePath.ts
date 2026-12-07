@@ -1,6 +1,6 @@
 import { join, relative, isAbsolute } from 'node:path';
 import { existsSync } from 'node:fs';
-// eslint-disable-next-line import-js/no-extraneous-dependencies
+// eslint-disable-next-line import/no-extraneous-dependencies
 import { app } from 'electron';
 
 // The Microsoft Store (MSIX) version's files under AppData\Roaming (config, log) are really in its package folder, see
