@@ -314,6 +314,88 @@ export function parseFcpXml(xmlStr: string) {
   });
 }
 
+// FCPXML stores times as rational numbers of seconds, e.g. "1001/30000s".
+// We use the video's frame duration so every time lands exactly on a frame boundary.
+export function getFcpXmlFrameDuration(fps: number | undefined) {
+  // Fall back to 30 fps if the frame rate is unknown (e.g. audio-only files)
+  if (fps == null || !Number.isFinite(fps) || fps <= 0) return { num: 1, den: 30 };
+  const rounded = Math.round(fps);
+  // NTSC rates (23.976, 29.97, 59.94...) are 1000/1001 of a whole number
+  if (Math.abs(fps - (rounded * 1000) / 1001) < 0.01) return { num: 1001, den: rounded * 1000 };
+  return { num: 1, den: rounded };
+}
+
+function escapeXml(str: string) {
+  return str.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+}
+
+// e.g. "C:\\Users\\me\\My Video.mp4" -> "file:///C:/Users/me/My%20Video.mp4"
+export function pathToFileUrl(path: string) {
+  let normalized = path.replaceAll('\\', '/');
+  if (!normalized.startsWith('/')) normalized = `/${normalized}`;
+  return `file://${encodeURI(normalized).replaceAll('#', '%23').replaceAll('?', '%3F')}`;
+}
+
+export function formatFcpXml({ cutSegments, fps, fileDuration, filePath, fileName }: {
+  cutSegments: SegmentBase[],
+  fps: number | undefined,
+  fileDuration: number | undefined,
+  filePath: string,
+  fileName: string,
+}) {
+  const { num, den } = getFcpXmlFrameDuration(fps);
+  const framesPerSecond = den / num;
+  const toFrames = (seconds: number) => Math.round(seconds * framesPerSecond);
+  const formatTime = (frames: number) => (frames === 0 ? '0s' : `${frames * num}/${den}s`);
+
+  // Markers (segments without an end) and segments shorter than one frame can't become clips
+  const clips = cutSegments.flatMap((segment) => {
+    if (segment.end == null) return [];
+    const startFrames = toFrames(segment.start);
+    const durationFrames = toFrames(segment.end) - startFrames;
+    if (durationFrames <= 0) return [];
+    return [{ startFrames, durationFrames, name: segment.name }];
+  });
+  if (clips.length === 0) throw new Error('No segments with a start and end time to export');
+
+  const assetDurationFrames = Math.max(
+    fileDuration != null && Number.isFinite(fileDuration) ? toFrames(fileDuration) : 0,
+    ...clips.map((clip) => clip.startFrames + clip.durationFrames),
+  );
+
+  // Clips are placed one after another on the timeline, in segment order
+  let offsetFrames = 0;
+  const assetClips = clips.map((clip, i) => {
+    const name = clip.name || `${fileName} ${i + 1}`;
+    const line = `            <asset-clip ref="r2" name="${escapeXml(name)}" offset="${formatTime(offsetFrames)}" start="${formatTime(clip.startFrames)}" duration="${formatTime(clip.durationFrames)}" format="r1"/>`;
+    offsetFrames += clip.durationFrames;
+    return line;
+  });
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.9">
+  <resources>
+    <format id="r1" frameDuration="${formatTime(1)}"/>
+    <asset id="r2" name="${escapeXml(fileName)}" start="0s" duration="${formatTime(assetDurationFrames)}" hasVideo="1" hasAudio="1" format="r1">
+      <media-rep kind="original-media" src="${escapeXml(pathToFileUrl(filePath))}"/>
+    </asset>
+  </resources>
+  <library>
+    <event name="LosslessCut">
+      <project name="${escapeXml(fileName)}">
+        <sequence format="r1" duration="${formatTime(offsetFrames)}" tcStart="0s" tcFormat="NDF">
+          <spine>
+${assetClips.join('\n')}
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>
+`;
+}
+
 export function parseYouTube(str: string) {
   function parseLine(lineStr: string) {
     const timeParsed = parseTime(lineStr);
