@@ -1,0 +1,144 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mlt LC_NUMERIC="C" producer="main_bin" version="7.28.0" root="/home/user/Videos">
+ <profile description="HD 1080p 25 fps" width="1920" height="1080" progressive="1" sample_aspect_num="1" sample_aspect_den="1" display_aspect_num="16" display_aspect_den="9" frame_rate_num="25" frame_rate_den="1" colorspace="709"/>
+ <producer id="producer0" in="00:00:00.000" out="00:05:00.000">
+  <property name="length">2147483647</property>
+  <property name="resource">black</property>
+  <property name="mlt_service">color</property>
+  <property name="kdenlive:playlistid">black_track</property>
+ </producer>
+ <playlist id="playlist0">
+  <property name="kdenlive:audio_track">1</property>
+ </playlist>
+ <playlist id="playlist1">
+  <property name="kdenlive:audio_track">1</property>
+ </playlist>
+ <tractor id="tractor0" in="00:00:00.000">
+  <property name="kdenlive:audio_track">1</property>
+  <track hide="video" producer="playlist0"/>
+  <track hide="video" producer="playlist1"/>
+ </tractor>
+ <chain id="chain0" out="00:01:59.960">
+  <property name="length">3000</property>
+  <property name="resource">/home/user/.cache/kdenlive/proxy/0123456789abcdef.mov</property>
+  <property name="mlt_service">avformat-novalidate</property>
+  <property name="kdenlive:clipname">Cats &amp; dogs.mp4</property>
+  <property name="kdenlive:id">4</property>
+  <property name="kdenlive:proxy">/home/user/.cache/kdenlive/proxy/0123456789abcdef.mov</property>
+  <property name="kdenlive:originalurl">Cats &amp; dogs.mp4</property>
+  <property name="set.test_audio">0</property>
+  <property name="set.test_image">1</property>
+ </chain>
+ <playlist id="playlist2">
+  <property name="kdenlive:audio_track">1</property>
+  <entry producer="chain0" in="00:00:05.000" out="00:00:09.960">
+   <property name="kdenlive:id">4</property>
+  </entry>
+  <blank length="00:00:02.000"/>
+  <entry producer="chain0" in="00:01:00.400" out="00:01:10.000">
+   <property name="kdenlive:id">4</property>
+  </entry>
+ </playlist>
+ <playlist id="playlist3">
+  <property name="kdenlive:audio_track">1</property>
+  <blank length="00:00:04.000"/>
+  <entry producer="chain0" in="00:00:20.000" out="00:00:22.960">
+   <property name="kdenlive:id">4</property>
+  </entry>
+ </playlist>
+ <tractor id="tractor1" in="00:00:00.000" out="00:00:16.600">
+  <property name="kdenlive:audio_track">1</property>
+  <track hide="video" producer="playlist2"/>
+  <track hide="video" producer="playlist3"/>
+ </tractor>
+ <chain id="chain1" out="00:01:59.960">
+  <property name="length">3000</property>
+  <property name="resource">/home/user/.cache/kdenlive/proxy/0123456789abcdef.mov</property>
+  <property name="mlt_service">avformat-novalidate</property>
+  <property name="kdenlive:clipname">Cats &amp; dogs.mp4</property>
+  <property name="kdenlive:id">4</property>
+  <property name="kdenlive:proxy">/home/user/.cache/kdenlive/proxy/0123456789abcdef.mov</property>
+  <property name="kdenlive:originalurl">Cats &amp; dogs.mp4</property>
+  <property name="set.test_audio">1</property>
+  <property name="set.test_image">0</property>
+ </chain>
+ <playlist id="playlist4">
+  <entry producer="chain1" in="00:00:05.000" out="00:00:09.960">
+   <property name="kdenlive:id">4</property>
+   <filter id="filter0" out="00:00:00.960">
+    <property name="mlt_service">brightness</property>
+    <property name="kdenlive_id">fade_from_black</property>
+   </filter>
+  </entry>
+  <blank length="00:00:02.000"/>
+  <entry producer="chain1" in="00:01:00.400" out="00:01:10.000">
+   <property name="kdenlive:id">4</property>
+  </entry>
+ </playlist>
+ <playlist id="playlist5">
+  <blank length="00:00:04.000"/>
+  <entry producer="chain1" in="00:00:20.000" out="00:00:22.960">
+   <property name="kdenlive:id">4</property>
+  </entry>
+ </playlist>
+ <tractor id="tractor2" in="00:00:00.000" out="00:00:16.600">
+  <track hide="audio" producer="playlist4"/>
+  <track hide="audio" producer="playlist5"/>
+  <transition id="transition0" in="00:00:04.000" out="00:00:04.960">
+   <property name="a_track">0</property>
+   <property name="b_track">1</property>
+   <property name="mlt_service">luma</property>
+   <property name="kdenlive:mixcut">12</property>
+  </transition>
+ </tractor>
+ <producer id="producer1" in="00:00:00.000" out="00:00:04.960">
+  <property name="length">125</property>
+  <property name="resource"/>
+  <property name="mlt_service">kdenlivetitle</property>
+  <property name="kdenlive:clipname">Title</property>
+  <property name="xmldata">&lt;kdenlivetitle width="1920" height="1080"&gt;&lt;item/&gt;&lt;/kdenlivetitle&gt;</property>
+  <property name="kdenlive:id">5</property>
+ </producer>
+ <playlist id="playlist6">
+  <blank length="00:00:01.000"/>
+  <entry producer="producer1" in="00:00:00.000" out="00:00:02.960">
+   <property name="kdenlive:id">5</property>
+  </entry>
+ </playlist>
+ <playlist id="playlist7"/>
+ <tractor id="tractor3" in="00:00:00.000" out="00:00:03.960">
+  <track hide="audio" producer="playlist6"/>
+  <track hide="audio" producer="playlist7"/>
+ </tractor>
+ <tractor id="{6c3b1d0e-52b8-4f3c-9b5e-0c1e55a1b001}" in="00:00:00.000" out="00:00:16.600">
+  <property name="kdenlive:uuid">{6c3b1d0e-52b8-4f3c-9b5e-0c1e55a1b001}</property>
+  <property name="kdenlive:clipname">Sequence 1</property>
+  <property name="kdenlive:producer_type">17</property>
+  <property name="kdenlive:id">3</property>
+  <track producer="producer0"/>
+  <track producer="tractor0"/>
+  <track producer="tractor1"/>
+  <track producer="tractor2"/>
+  <track producer="tractor3"/>
+ </tractor>
+ <chain id="chain2" out="00:01:59.960">
+  <property name="length">3000</property>
+  <property name="resource">/home/user/.cache/kdenlive/proxy/0123456789abcdef.mov</property>
+  <property name="mlt_service">avformat</property>
+  <property name="kdenlive:id">4</property>
+  <property name="kdenlive:originalurl">Cats &amp; dogs.mp4</property>
+ </chain>
+ <playlist id="main_bin">
+  <property name="kdenlive:docproperties.activetimeline">{6c3b1d0e-52b8-4f3c-9b5e-0c1e55a1b001}</property>
+  <property name="kdenlive:docproperties.kdenliveversion">24.12.0</property>
+  <property name="kdenlive:docproperties.version">1.1</property>
+  <property name="xml_retain">1</property>
+  <entry producer="{6c3b1d0e-52b8-4f3c-9b5e-0c1e55a1b001}" in="00:00:00.000" out="00:00:00.000"/>
+  <entry producer="chain2" in="00:00:00.000" out="00:01:59.960"/>
+  <entry producer="producer1" in="00:00:00.000" out="00:00:04.960"/>
+ </playlist>
+ <tractor id="tractor4" in="00:00:00.000" out="00:00:16.600">
+  <property name="kdenlive:projectTractor">1</property>
+  <track producer="{6c3b1d0e-52b8-4f3c-9b5e-0c1e55a1b001}" in="00:00:00.000" out="00:00:16.600"/>
+ </tractor>
+</mlt>
