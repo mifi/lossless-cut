@@ -14,7 +14,7 @@ import type { FFprobeChapter, FFprobeFormat, FFprobeProbeResult, FFprobeStream }
 import { parseSrt, parseSrtToSegments } from './edlFormats';
 import { UnsupportedFileError, UserFacingError } from '../errors';
 import mainApi from './mainApi';
-import { parseFfprobeDuration } from '../../common/util';
+import { formatFfmpegNumber, parseFfprobeDuration } from '../../common/util';
 
 const { ffmpeg } = window.require('@electron/remote').require('./index.js');
 
@@ -64,19 +64,31 @@ export interface Frame {
   keyframe: boolean
 }
 
-export async function readFrames({ filePath, from, to, streamIndex }: {
+export function getFormatStartTime(format: FFprobeFormat | undefined) {
+  const startTime = Number.parseFloat(format?.start_time ?? '');
+  return Number.isFinite(startTime) ? startTime : 0;
+}
+
+interface FrameSource {
   filePath: string,
+  streamIndex: number,
+  fileStartTime: number,
+}
+
+export async function readFrames({ filePath, from, to, streamIndex, fileStartTime }: FrameSource & {
   from?: number | undefined,
   to?: number | undefined,
-  streamIndex: number,
 }) {
-  const intervalsArgs = from != null && to != null ? ['-read_intervals', `${from}%${to}`] : [];
+  // ffprobe uses container timestamps. The player and FFmpeg's input seek use time relative to the file start.
+  const intervalsArgs = from != null && to != null
+    ? ['-read_intervals', `${formatFfmpegNumber(from + fileStartTime)}%${formatFfmpegNumber(to + fileStartTime)}`]
+    : [];
   const { stdout } = await runFfprobe(['-v', 'error', ...intervalsArgs, '-show_packets', '-select_streams', String(streamIndex), '-show_entries', 'packet=pts_time,flags', '-of', 'json', filePath], { logCli: false });
   const createdAt = new Date();
   const packetsFiltered: Frame[] = (JSON.parse(decodeText(stdout)).packets as { flags: string, pts_time: string }[])
     .map((p) => ({
       keyframe: p.flags.startsWith('K'),
-      time: parseFloat(p.pts_time),
+      time: parseFloat(p.pts_time) - fileStartTime,
       createdAt,
     }))
     .filter((p) => !Number.isNaN(p.time));
@@ -84,14 +96,14 @@ export async function readFrames({ filePath, from, to, streamIndex }: {
   return sortBy(packetsFiltered, 'time');
 }
 
-export async function readFramesAroundTime({ filePath, streamIndex, aroundTime, window }: { filePath: string, streamIndex: number, aroundTime: number, window: number }) {
+export async function readFramesAroundTime({ filePath, streamIndex, fileStartTime, aroundTime, window }: FrameSource & { aroundTime: number, window: number }) {
   invariant(aroundTime != null);
   const { from, to } = getIntervalAroundTime(aroundTime, window);
-  return readFrames({ filePath, from, to, streamIndex });
+  return readFrames({ filePath, from, to, streamIndex, fileStartTime });
 }
 
-export async function readKeyframesAroundTime({ filePath, streamIndex, aroundTime, window }: { filePath: string, streamIndex: number, aroundTime: number, window: number }) {
-  const frames = await readFramesAroundTime({ filePath, aroundTime, streamIndex, window });
+export async function readKeyframesAroundTime({ filePath, streamIndex, fileStartTime, aroundTime, window }: FrameSource & { aroundTime: number, window: number }) {
+  const frames = await readFramesAroundTime({ filePath, aroundTime, streamIndex, fileStartTime, window });
   return frames.filter((frame) => frame.keyframe);
 }
 
@@ -119,12 +131,12 @@ function findKeyframe(keyframes: Frame[], time: number, mode: FindKeyframeMode) 
   }
 }
 
-export async function findKeyframeNearTime({ filePath, streamIndex, time, mode }: { filePath: string, streamIndex: number, time: number, mode: FindKeyframeMode }) {
-  let keyframes = await readKeyframesAroundTime({ filePath, streamIndex, aroundTime: time, window: 10 });
+export async function findKeyframeNearTime({ filePath, streamIndex, fileStartTime, time, mode }: FrameSource & { time: number, mode: FindKeyframeMode }) {
+  let keyframes = await readKeyframesAroundTime({ filePath, streamIndex, fileStartTime, aroundTime: time, window: 10 });
   let nearByKeyframe = findKeyframe(keyframes, time, mode);
 
   if (!nearByKeyframe) {
-    keyframes = await readKeyframesAroundTime({ filePath, streamIndex, aroundTime: time, window: 60 });
+    keyframes = await readKeyframesAroundTime({ filePath, streamIndex, fileStartTime, aroundTime: time, window: 60 });
     nearByKeyframe = findKeyframe(keyframes, time, mode);
   }
 

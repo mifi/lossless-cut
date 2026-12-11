@@ -9,7 +9,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { FaLink } from 'react-icons/fa';
 
 import TextInput from '../components/TextInput';
-import { detectSceneChanges as ffmpegDetectSceneChanges, readFrames, mapTimesToSegments, findKeyframeNearTime } from '../ffmpeg';
+import { detectSceneChanges as ffmpegDetectSceneChanges, readFrames, mapTimesToSegments, findKeyframeNearTime, getFormatStartTime } from '../ffmpeg';
 import { getFileSize, shuffleArray } from '../util';
 import { errorToast } from '../swal';
 import { createNumSegments as createNumSegmentsDialog, createFixedByteSixedSegments as createFixedByteSixedSegmentsDialog, createRandomSegments as createRandomSegmentsDialog, labelSegmentDialog, askForAlignSegments, selectSegmentsByLabelDialog, askForSegmentDuration, toastError } from '../dialogs';
@@ -66,6 +66,7 @@ function useSegments({ filePath, workingRef, setWorking, setProgress, videoStrea
 }) {
   type ParameterDialogParameters = Record<string, string>;
   const { t } = useTranslation();
+  const fileStartTime = getFormatStartTime(mainFileMeta?.format);
 
   // Segment related state
   const [segColorCounter, setSegColorCounterState] = useState(0);
@@ -349,10 +350,10 @@ function useSegments({ filePath, workingRef, setWorking, setProgress, videoStrea
     deleteCurrentCutSeg();
     if (!videoStream) return;
     invariant(filePath != null);
-    const keyframes = (await readFrames({ filePath, from: start, to: end, streamIndex: videoStream.index })).filter((frame) => frame.keyframe);
+    const keyframes = (await readFrames({ filePath, fileStartTime, from: start, to: end, streamIndex: videoStream.index })).filter((frame) => frame.keyframe);
     const newSegments = mapTimesToSegments(keyframes.map((keyframe) => keyframe.time), true);
     loadCutSegments({ segments: newSegments, append: true, getNextCurrentSegIndex: (edl) => edl.length - 1, clampDuration: fileDuration });
-  }, [currentCutSegOrWholeTimeline, deleteCurrentCutSeg, fileDuration, filePath, loadCutSegments, videoStream]);
+  }, [currentCutSegOrWholeTimeline, deleteCurrentCutSeg, fileDuration, filePath, fileStartTime, loadCutSegments, videoStream]);
 
   const removeSegments = useCallback((removeSegmentIds: string[]) => {
     safeSetCutSegments((existingSegments) => {
@@ -507,6 +508,7 @@ function useSegments({ filePath, workingRef, setWorking, setProgress, videoStrea
           if (time != null) {
             const keyframe = await findKeyframeNearTime({
               filePath,
+              fileStartTime,
               streamIndex: videoStream.index,
               time,
               mode: mode === 'opposing' ? (key === 'start' ? 'before' : 'after') : mode,
@@ -524,7 +526,7 @@ function useSegments({ filePath, workingRef, setWorking, setProgress, videoStrea
     } finally {
       setWorking(undefined);
     }
-  }, [videoStream, workingRef, setWorking, modifySelectedSegmentTimes, filePath, handleError]);
+  }, [videoStream, workingRef, setWorking, modifySelectedSegmentTimes, filePath, fileStartTime, handleError]);
 
   const updateSegOrder = useCallback((index: number, newOrder: number) => {
     if (newOrder > cutSegments.length - 1 || newOrder < 0) return;
