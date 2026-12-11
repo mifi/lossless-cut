@@ -186,6 +186,12 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
               },
             },
             {
+              label: esc(t('MPlayer EDL')),
+              click() {
+                mainWindow.webContents.send('exportEdlFile', 'mplayer');
+              },
+            },
+            {
               label: esc(t('Start times as YouTube Chapters')),
               click() {
                 mainWindow.webContents.send('exportYouTube');
