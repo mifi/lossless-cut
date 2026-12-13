@@ -284,6 +284,20 @@ export function getExtractedFramesSegPrefixes(segments: { originalIndex: number 
   return segments.map((segment) => `seg${formatSegNum(segment.originalIndex, maxOriginalIndex + 1, minLength)}-`);
 }
 
+export async function captureFramesForSegments(
+  segments: (SegmentBase & { originalIndex: number })[],
+  minLength: number,
+  capture: (segment: SegmentBase, segPrefix: string, index: number) => Promise<string | undefined>,
+) {
+  const segPrefixes = getExtractedFramesSegPrefixes(segments, minLength);
+  let lastOutPath: string | undefined;
+  for (const [index, segment] of segments.entries()) {
+    const outPath = await capture(segment, segPrefixes[index]!, index);
+    if (outPath != null) lastOutPath = outPath;
+  }
+  return lastOutPath;
+}
+
 export const filterNonMarkers = <T extends { end?: number | undefined }>(segments: T[]) => segments.flatMap(({ end, ...rest }) => (end != null ? [{
   ...rest,
   end,

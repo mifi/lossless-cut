@@ -52,24 +52,20 @@ export default ({ appendFfmpegCommandLog, formatTimecode, treatInputFileModified
 
     const getSuffix = (prefix: string) => `${prefix}.${captureFormat}`;
 
+    const tmpSuffix = 'llc-tmp-frame-capture-';
+    const numDigits = getNumDigits(estimatedMaxNumFiles);
+    const pattern = outputTimestamps ? `${tmpSuffix}%d` : `${segPrefix}%0${numDigits}d`;
+    const outPathTemplate = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: getSuffix(pattern) });
+    const { args, hasFrames } = await ffmpeg.captureFrames({ from: fromTime, to: toTime, videoPath: filePath, outPathTemplate, captureFormat, quality, filter, framePts: outputTimestamps, onProgress });
+    appendFfmpegCommandLog(args);
+    if (!hasFrames) return undefined;
+
     if (!outputTimestamps) {
-      const numDigits = getNumDigits(estimatedMaxNumFiles);
-      const outPathTemplate = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: getSuffix(`${segPrefix}%0${numDigits}d`) });
-      const firstFileOutPath = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: getSuffix(`${segPrefix}${'1'.padStart(numDigits, '0')}`) }); // mimic ffmpeg output
-
-      const args = await ffmpeg.captureFrames({ from: fromTime, to: toTime, videoPath: filePath, outPathTemplate, captureFormat, quality, filter, onProgress });
-      appendFfmpegCommandLog(args);
-
-      return firstFileOutPath;
+      return getSuffixedOutPath({ customOutDir, filePath, nameSuffix: getSuffix(`${segPrefix}${'1'.padStart(numDigits, '0')}`) }); // mimic ffmpeg output
     }
 
     // capture frames with timestamps
     // see https://github.com/mifi/lossless-cut/issues/1139
-
-    const tmpSuffix = 'llc-tmp-frame-capture-';
-    const outPathTemplate = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: getSuffix(`${tmpSuffix}%d`) });
-    const args = await ffmpeg.captureFrames({ from: fromTime, to: toTime, videoPath: filePath, outPathTemplate, captureFormat, quality, filter, framePts: true, onProgress });
-    appendFfmpegCommandLog(args);
 
     const outDir = getOutDir(customOutDir, filePath);
     const files = await readdir(outDir);

@@ -1,6 +1,6 @@
 import { test, it, expect, describe } from 'vitest';
 
-import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefixes, combineOverlappingSegments, invertSegments } from './segments';
+import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefixes, captureFramesForSegments, combineOverlappingSegments, invertSegments } from './segments';
 
 it('converts segments to chapters with gaps', () => {
   expect(convertSegmentsToChaptersWithGaps([
@@ -130,6 +130,26 @@ describe('getExtractedFramesSegPrefixes', () => {
   test('segment numbers from the segment list, zero padded', () => {
     expect(getExtractedFramesSegPrefixes([{ originalIndex: 1 }, { originalIndex: 11 }])).toStrictEqual(['seg02-', 'seg12-']);
     expect(getExtractedFramesSegPrefixes([{ originalIndex: 0 }, { originalIndex: 1 }], 3)).toStrictEqual(['seg001-', 'seg002-']);
+  });
+});
+
+describe('captureFramesForSegments', () => {
+  const segments = [{ start: 0, end: 1, originalIndex: 0 }, { start: 1, end: 2, originalIndex: 1 }];
+
+  test('Show keeps the previous image when the last segment has no scene changes', async () => {
+    const path = await captureFramesForSegments(segments, 0, async ({ start }, prefix) => (
+      start === 0 ? `clip-${prefix}01.png` : undefined
+    ));
+    expect(path).toBe('clip-seg1-01.png');
+  });
+
+  test('Show uses the last segment that produced images', async () => {
+    const path = await captureFramesForSegments(segments, 0, async (_segment, prefix) => `clip-${prefix}01.png`);
+    expect(path).toBe('clip-seg2-01.png');
+  });
+
+  test('no path when no segment produced an image', async () => {
+    await expect(captureFramesForSegments(segments, 0, async () => undefined)).resolves.toBeUndefined();
   });
 });
 
