@@ -19,6 +19,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
 
+    permissions:
+      # electron-builder and gh upload the release assets on tag builds
+      contents: write
+
     env:
       is_tag: ${{ startsWith(github.ref, 'refs/tags/v') }}
       SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_TOKEN }}
@@ -42,6 +46,8 @@ jobs:
       - run: git config --global core.autocrlf false
 
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
@@ -214,8 +220,13 @@ jobs:
     # Also when a build job failed, to check the assets that were uploaded
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
+    permissions:
+      # the releases API lists draft releases only to a token with push access
+      contents: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 22

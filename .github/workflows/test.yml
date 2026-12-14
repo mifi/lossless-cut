@@ -6,6 +6,9 @@ on:
     branches: [master]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -20,6 +23,8 @@ jobs:
       - run: git config --global core.autocrlf false
 
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       # todo remove once fixed https://github.com/actions/setup-node/issues/531
       - run: corepack enable
