@@ -684,7 +684,11 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
         return cutEncodeWholePart();
       }
 
-      const { losslessCutFrom, segmentNeedsSmartCut } = await needsSmartCut({ path: filePath, desiredCutFrom, videoStream });
+      // Nothing to smart cut when the segment starts at the beginning of the file.
+      // Else, if the video stream starts later than the file, the encoded part would have no video stream #2494
+      const { losslessCutFrom, segmentNeedsSmartCut } = isCuttingStart(desiredCutFrom)
+        ? await needsSmartCut({ path: filePath, desiredCutFrom, videoStream })
+        : { losslessCutFrom: desiredCutFrom, segmentNeedsSmartCut: false };
       if (segmentNeedsSmartCut && !detectedFps) throw new UserFacingError(i18n.t('Smart cut is not possible when FPS is unknown'));
       console.log('Smart cut on video stream', videoStream.index);
 
@@ -731,7 +735,14 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
         // need to re-read streams because indexes may have changed. Using main file as source of streams and metadata
         const { streams: streamsAfterCut } = await readFileFfprobeMeta(losslessPartOutPath);
 
-        await concatFiles({ paths: smartCutSegmentsToConcat, outDir: outputDir, outPath: finalOutPath, metadataFromPath: losslessPartOutPath, outFormat, includeAllStreams: true, streams: streamsAfterCut, ffmpegExperimental, preserveMovData, movFastStart, chapters, preserveMetadataOnMerge, videoTimebase, onProgress: onConcatProgress });
+        // ffmpeg omits a stream that got no packets, which can happen if the encoded part is very short (about one frame)
+        // or lies before the stream's first packet. Concat would then fail with "Stream map '' matches no streams" #2494 #3262
+        // In that case, skip the encoded part, so the segment starts at the next keyframe
+        const { streams: encodedPartStreams } = await readFileFfprobeMeta(smartCutEncodedPartOutPath);
+        const encodedPartHasAllStreams = encodedPartStreams.length === streamsAfterCut.length;
+        if (!encodedPartHasAllStreams) console.warn('Smart cut encoded part is missing streams, skipping it', { encodedPartStreams: encodedPartStreams.length, losslessPartStreams: streamsAfterCut.length });
+
+        await concatFiles({ paths: encodedPartHasAllStreams ? smartCutSegmentsToConcat : [losslessPartOutPath], outDir: outputDir, outPath: finalOutPath, metadataFromPath: losslessPartOutPath, outFormat, includeAllStreams: true, streams: streamsAfterCut, ffmpegExperimental, preserveMovData, movFastStart, chapters, preserveMetadataOnMerge, videoTimebase, onProgress: onConcatProgress });
         // concatFiles copied the timestamps of the lossless part (which starts at the next keyframe, not at the segment start)
         await transferSegmentTimestamps();
         return { path: finalOutPath, created: true };
