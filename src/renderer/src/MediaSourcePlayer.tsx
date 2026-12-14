@@ -66,8 +66,7 @@ async function startPlayback({ path, slaveVideo, masterVideo, videoStreamIndex, 
     return true;
   };
 
-  // set it a bit faster, so that we don't easily fall behind (better too fast than too slow)
-  const setStandardPlaybackRate = () => setPlaybackRate(1.05);
+  const setStandardPlaybackRate = () => setPlaybackRate(1);
 
   setStandardPlaybackRate();
 
