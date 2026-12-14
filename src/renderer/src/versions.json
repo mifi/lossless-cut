@@ -37,5 +37,9 @@
   {
     "version": "3.70.2",
     "highlightsMd": "- (Windows) Fix detecting silent and black scenes, which found nothing in 3.70.0 and 3.70.1\n- Fix extracting attachments showing an error even though they were extracted, and a warning about unprocessable streams when exporting files with attachments\n- Help links now open the documentation on losslesscut.app\n"
+  },
+  {
+    "version": "3.70.3",
+    "highlightsMd": "- (Microsoft Store) Fix Help > Configuration file and Help > Log file showing an error instead of opening the file\n"
   }
 ]

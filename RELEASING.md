@@ -16,10 +16,11 @@ The branches `stores/apple` and `stores/microsoft` point to the version that's c
 - `git checkout master`
 - `git merge origin/stores/apple origin/stores/microsoft` (in case there's an unmerged store hotfix)
 - **Prepare release notes**: `yarn release-notes` lists the `Changelog:` lines from commits since the last tag (see [AGENTS.md](./AGENTS.md#commits)). Older commits don't have them, so also go through `node script/getCommits.ts`.
-- Create a new file `versions/x.y.z.md` (shown in the app's What's New dialog) and write the most important highlights from the release notes, but **remove github issue #references**. The dialog shows the same text on every platform, store builds too, so leave out niche platform-specific items (keep them in the GitHub release notes); an important one gets a prefix like `(Windows)`.
+- Create a new file `versions/x.y.z.md` (shown in the app's What's New dialog) and write the most important highlights from the release notes, but **remove github issue #references**. A list item that starts with `(Windows)`, `(macOS)`, `(Linux)`, `(Microsoft Store)` or `(Mac App Store)` is only shown on that platform (see `src/renderer/src/whatsNew.ts`); other items are shown everywhere. The prefix must be written exactly like that, right after the `- `, on a top-level item. Still leave out niche items (keep them in the GitHub release notes).
 - `node script/generateVersions.ts && git add versions/*.md src/renderer/src/versions.json && git commit -m 'Update change log'`
 - *If Store-only hotfix release*
   - `git checkout stores/apple` (or `stores/microsoft`), commit the fix there
+  - Write `versions/x.y.z.md` on this branch, and prefix every item with `(Mac App Store)` (or `(Microsoft Store)`), so the What's New dialog of later releases doesn't show the store-only version on other platforms
   - `npm version patch`
 - *If normal GitHub-first release*
   - `npm version minor && git --no-pager show` (`patch` for a release with only fixes; dropping support for an OS version or architecture is always `minor`)

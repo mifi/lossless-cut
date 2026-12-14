@@ -6,6 +6,7 @@ import { t } from 'i18next';
 import { homepageUrl, getReleaseUrl, licensesUrl, thanksUrl, usageUrl, faqUrl, troubleshootingUrl, featureRequestUrl, githubUrl } from '../common/constants.js';
 import { logFilePath } from './logger.js';
 import { getConfigPath } from './configStore.js';
+import devirtualizePath from './devirtualizePath.js';
 
 
 // menu-safe i18n.t:
@@ -487,11 +488,11 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
         { type: 'separator' },
         {
           label: esc(t('Configuration file')),
-          click() { electron.shell.showItemInFolder(getConfigPath()); },
+          click() { electron.shell.showItemInFolder(devirtualizePath(getConfigPath())); },
         },
         {
           label: esc(t('Log file')),
-          click() { electron.shell.openPath(logFilePath); },
+          click() { electron.shell.openPath(devirtualizePath(logFilePath)); },
         },
         { type: 'separator' },
         {
