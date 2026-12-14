@@ -148,11 +148,9 @@ function getSavedBounds() {
       options.x = bounds.x;
       options.y = bounds.y;
     }
-    // If the saved size is still valid, use it.
-    if (bounds.width <= area.width && bounds.height <= area.height) {
-      options.width = bounds.width;
-      options.height = bounds.height;
-    }
+    // Use the saved size, but not larger than the display's work area
+    options.width = Math.min(bounds.width, area.width);
+    options.height = Math.min(bounds.height, area.height);
   }
   return {
     options,
