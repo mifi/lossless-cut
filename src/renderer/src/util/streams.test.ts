@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 
-import { getEffectiveAvoidNegativeTs, getFormatUnsupportedStreams, getSmartCutStreams, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
+import { getEffectiveAvoidNegativeTs, getSmartCutStreams, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
 import type { FFprobeStreamDisposition } from '../../../common/ffprobe';
 import type { LiteFFprobeStream } from '../types';
 
@@ -266,23 +266,6 @@ test('hasFileEdits', () => {
   expect(hasFileEdits({ metadata: {}, paramsByStream: new Map(), offset: 0 })).toBe(false);
   expect(hasFileEdits({ metadata: {}, paramsByStream: new Map(), offset: 1.5 })).toBe(true);
   expect(hasFileEdits({ metadata: { title: 'a' }, paramsByStream: new Map() })).toBe(true);
-});
-
-test('getFormatUnsupportedStreams', () => {
-  const h264 = { codec_type: 'video', codec_name: 'h264' } as const;
-  const vp9 = { codec_type: 'video', codec_name: 'vp9' } as const;
-  const mp3 = { codec_type: 'audio', codec_name: 'mp3' } as const;
-  const opus = { codec_type: 'audio', codec_name: 'opus' } as const;
-  const coverArt = { codec_type: 'video', codec_name: 'mjpeg' } as const;
-  const gpmd = { codec_type: 'data', codec_name: 'bin_data' } as const;
-  const srt = { codec_type: 'subtitle', codec_name: 'subrip' } as const;
-  const font = { codec_type: 'attachment', codec_name: 'ttf' } as const;
-
-  expect(getFormatUnsupportedStreams({ streams: [h264, mp3], outFormat: 'matroska', lossyMode: undefined })).toStrictEqual([]);
-  expect(getFormatUnsupportedStreams({ streams: [h264, vp9, mp3, opus, coverArt, gpmd, srt, font], outFormat: 'webm', lossyMode: undefined })).toStrictEqual([h264, mp3, coverArt, gpmd]);
-  // lossy mode encodes the video
-  expect(getFormatUnsupportedStreams({ streams: [h264, opus], outFormat: 'webm', lossyMode: { videoEncoder: 'libsvtav1' } })).toStrictEqual([]);
-  expect(getFormatUnsupportedStreams({ streams: [vp9, opus], outFormat: 'webm', lossyMode: { videoEncoder: 'libx264' } })).toStrictEqual([vp9]);
 });
 
 test('getSmartCutStreams', () => {

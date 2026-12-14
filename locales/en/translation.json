@@ -840,7 +840,6 @@
   "Total seconds": "Total seconds",
   "Track": "Track",
   "Track {{num}} info": "Track {{num}} info",
-  "Track {{trackNumbers}} cannot be stored in the {{format}} format without re-encoding, so the export will probably fail. {{format}} only supports VP8, VP9 or AV1 video, Vorbis or Opus audio and WebVTT subtitles. Choose another output format (e.g. MKV) or disable the track.": "Track {{trackNumbers}} cannot be stored in the {{format}} format without re-encoding, so the export will probably fail. {{format}} only supports VP8, VP9 or AV1 video, Vorbis or Opus audio and WebVTT subtitles. Choose another output format (e.g. MKV) or disable the track.",
   "Track {{trackNumbers}} is HEVC without the \"{{tag}}\" codec tag, so it may not play on Apple devices (QuickTime, Safari, iOS). You can set the tag in the track editor.": "Track {{trackNumbers}} is HEVC without the \"{{tag}}\" codec tag, so it may not play on Apple devices (QuickTime, Safari, iOS). You can set the tag in the track editor.",
   "Track has been extracted": "Track has been extracted",
   "Tracks": "Tracks",
