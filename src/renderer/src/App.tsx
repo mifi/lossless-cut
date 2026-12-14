@@ -1811,10 +1811,10 @@ function App() {
     return () => {
       clearTimeout(timeout);
       abortController.abort();
-      // don't show a stale result
-      setMuxNotSupported(undefined);
     };
   }, [allFilesMeta, checkMuxNotSupported, copyFileStreams, detectedFps, effectiveRotation, exportConfirmOpen, ffmpegExperimental, fileDuration, fileFormat, filePath, isRotationSet, paramsByFile, preserveChapters, preserveMetadata, preserveMovData, shortestFlag]);
+  // Keep showing the previous result until the new one arrives (to avoid flickering), unless the dialog was closed or the format changed
+  useEffect(() => () => setMuxNotSupported(undefined), [exportConfirmOpen, fileFormat]);
 
   const updateStreamParams = useCallback<Parameters<typeof StreamsSelector>[0]['updateStreamParams']>((fileId, streamId, setter) => setParamsByFile(produce((draft) => {
     if (!draft.has(fileId)) draft.set(fileId, { metadata: {}, paramsByStream: new Map() });

@@ -20,8 +20,8 @@ import mainApi from '../mainApi';
 import { formatFfmpegNumber, getFixChannelLayoutFilter, getHwaccelArgs, hasCustomChannelLayout } from '../../../common/util';
 import { join, resolve, dirname, extname } from '../util/path';
 
-const { writeFile, mkdir, access, constants: { W_OK } } = window.require('node:fs/promises');
-const { devNull } = window.require('node:os');
+const { writeFile, mkdir, mkdtemp, rm, access, constants: { W_OK } } = window.require('node:fs/promises');
+const { tmpdir } = window.require('node:os');
 
 interface LosslessCutParams {
   keyframeCut: boolean,
@@ -538,39 +538,45 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
   Returns the muxer's reason (if it gave one) when it can't, or undefined if it can, or if the check failed for another reason (it should never block exporting).
   */
   const checkMuxNotSupported = useCallback(async ({ copyFileStreams: copyFileStreamsIn, allFilesMeta, fileDuration, signal, ...params }: Omit<LosslessCutParams, 'cutFrom' | 'cutTo' | 'chaptersPath' | 'outPath' | 'keyframeCut' | 'avoidNegativeTs' | 'movFastStart'> & { signal: AbortSignal }) => {
-    let copyFileStreams = copyFileStreamsIn;
-    if (isEncoding) {
-      // the same streams as cutMultiple. Lossy mode encodes the video, so we can't check it by copying it
-      invariant(filePath != null);
-      const mainStreams = getStreamsToCopyFromMainFile({ copyFileStreams, allFilesMeta });
-      const streams = getSmartCutStreams(mainStreams, getRealVideoStreams(mainStreams)[0]?.index).filter((stream) => lossyMode == null || stream.codec_type !== 'video');
-      copyFileStreams = [{ path: filePath, streamIds: streams.map((stream) => stream.index) }];
-    }
-    if (copyFileStreams.every(({ streamIds }) => streamIds.length === 0)) return undefined;
-
-    const { ffmpegArgs } = getLosslessCutArgs({
-      ...params,
-      copyFileStreams,
-      allFilesMeta,
-      fileDuration,
-      // No cutting, chapters or faststart (which reads the output back), because they don't affect which codecs the muxer accepts
-      cutFrom: 0,
-      cutTo: isDurationValid(fileDuration) ? fileDuration : 0,
-      keyframeCut: false,
-      avoidNegativeTs: undefined,
-      chaptersPath: undefined,
-      movFastStart: false,
-      outputArgs: ['-t', '0'],
-      outPath: devNull,
-    });
-
+    let tmpDir: string | undefined;
     try {
+      let copyFileStreams = copyFileStreamsIn;
+      if (isEncoding) {
+        // the same streams as cutMultiple. Lossy mode encodes the video, so we can't check it by copying it
+        invariant(filePath != null);
+        const mainStreams = getStreamsToCopyFromMainFile({ copyFileStreams, allFilesMeta });
+        const streams = getSmartCutStreams(mainStreams, getRealVideoStreams(mainStreams)[0]?.index).filter((stream) => lossyMode == null || stream.codec_type !== 'video');
+        copyFileStreams = [{ path: filePath, streamIds: streams.map((stream) => stream.index) }];
+      }
+      if (copyFileStreams.every(({ streamIds }) => streamIds.length === 0)) return undefined;
+
+      // Not the null device, because some muxers write more files next to the output (e.g. HLS segments)
+      tmpDir = await mkdtemp(join(tmpdir(), 'llc-muxcheck-'));
+
+      const { ffmpegArgs } = getLosslessCutArgs({
+        ...params,
+        copyFileStreams,
+        allFilesMeta,
+        fileDuration,
+        // No cutting, chapters or faststart (which reads the output back), because they don't affect which codecs the muxer accepts
+        cutFrom: 0,
+        cutTo: isDurationValid(fileDuration) ? fileDuration : 0,
+        keyframeCut: false,
+        avoidNegativeTs: undefined,
+        chaptersPath: undefined,
+        movFastStart: false,
+        outputArgs: ['-t', '0'],
+        outPath: join(tmpDir, 'out'),
+      });
+
       await runFfmpeg(ffmpegArgs, { cancelSignal: signal }, { logCli: false });
       return undefined;
     } catch (err) {
       if (isExecaError(err) && isMuxNotSupported(err)) return { reason: getMuxNotSupportedReason(getStdioString(err.stderr)) };
       if (!isAbortedError(err)) console.warn('Mux check failed', err);
       return undefined;
+    } finally {
+      if (tmpDir != null) await rm(tmpDir, { recursive: true, force: true }).catch((err: unknown) => console.warn('Failed to delete', tmpDir, err));
     }
   }, [filePath, getLosslessCutArgs, getStreamsToCopyFromMainFile, isEncoding, lossyMode]);
 
