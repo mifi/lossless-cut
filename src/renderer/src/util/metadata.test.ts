@@ -73,4 +73,6 @@ test('getCopyableMetadata', () => {
   })).toStrictEqual({ title: 'a', language: 'eng' });
   expect(getCopyableMetadata({ handler_name: 'English Commentary' })).toStrictEqual({ handler_name: 'English Commentary' });
   expect(getCopyableMetadata({ handler_name: '\u{10}DJI.Subtitle' })).toStrictEqual({});
+  expect(getCopyableMetadata({ 'comment-iTunSMPB-eng': ' 00000000', 'comment-iTunNORM-eng': ' 0000', comment: 'a', 'comment-eng': 'b', 'comment-notes-eng': 'c' }))
+    .toStrictEqual({ comment: 'a', 'comment-eng': 'b', 'comment-notes-eng': 'c' });
 });
