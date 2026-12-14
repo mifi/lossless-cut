@@ -151,6 +151,8 @@ function App() {
   const [filePath, setFilePath] = useState<string>();
   // the .llc project that the media was opened from, if any
   const [openedProjectPath, setOpenedProjectPath] = useState<string>();
+  // the batch list can have both media files and .llc projects
+  const openedBatchPath = openedProjectPath ?? filePath;
   const [fileDuration, setFileDuration] = useState<number>();
   const [externalFilesMeta, setExternalFilesMeta] = useState<FilesMeta>({});
   const [paramsByFile, setParamsByFile] = useState<ParamsByFile>(new Map());
@@ -1016,10 +1018,10 @@ function App() {
 
   const cleanupFiles = useCallback(async (cleanupChoices2: CleanupChoicesType) => {
     // Store paths before we reset state
-    const savedPaths = { previewFilePath, sourceFilePath: filePath, projectFilePath: projectFileSavePath };
+    const savedPaths = { previewFilePath, sourceFilePath: filePath, batchPath: openedBatchPath, projectFilePath: projectFileSavePath };
 
     if (cleanupChoices2.closeFile) {
-      batchListRemoveFile(savedPaths.sourceFilePath);
+      batchListRemoveFile(savedPaths.batchPath);
 
       // close the file
       resetState();
@@ -1038,7 +1040,7 @@ function App() {
 
       await deleteFiles({ paths: pathsToDelete, deleteIfTrashFails: cleanupChoices2.deleteIfTrashFails, signal: abortController.signal });
     }, i18n.t('Unable to delete file'));
-  }, [batchListRemoveFile, clearSegments, filePath, previewFilePath, projectFileSavePath, resetState, setWorking, withErrorHandling]);
+  }, [batchListRemoveFile, clearSegments, filePath, openedBatchPath, previewFilePath, projectFileSavePath, resetState, setWorking, withErrorHandling]);
 
   const askForCleanupChoices = useCallback(async () => {
     const trashResponse = await openCleanupFilesDialog(cleanupChoices);
@@ -1622,9 +1624,6 @@ function App() {
   }, [ensureAccessToSourceDir, loadMedia]);
 
   // todo merge with userOpenFiles?
-  // the batch list can have both media files and .llc projects
-  const openedBatchPath = openedProjectPath ?? filePath;
-
   const batchOpenSingleFile = useCallback(async (path: string) => {
     if (workingRef.current || (openedBatchPath === path)) return;
     setWorking({ text: i18n.t('Loading file') });
