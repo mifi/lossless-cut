@@ -690,7 +690,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
         ? await needsSmartCut({ path: filePath, desiredCutFrom, videoStream })
         : { losslessCutFrom: desiredCutFrom, segmentNeedsSmartCut: false };
       if (segmentNeedsSmartCut && !detectedFps) throw new UserFacingError(i18n.t('Smart cut is not possible when FPS is unknown'));
-      console.log('Smart cut on video stream', videoStream.index);
+      if (segmentNeedsSmartCut) console.log('Smart cut on video stream', videoStream.index);
 
       // If we are cutting within two keyframes, just encode the whole part and return that
       // See https://github.com/mifi/lossless-cut/pull/1267#issuecomment-1236381740
@@ -739,7 +739,8 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
         // or lies before the stream's first packet. Concat would then fail with "Stream map '' matches no streams" #2494 #3262
         // In that case, skip the encoded part, so the segment starts at the next keyframe
         const { streams: encodedPartStreams } = await readFileFfprobeMeta(smartCutEncodedPartOutPath);
-        const encodedPartHasAllStreams = encodedPartStreams.length === streamsAfterCut.length;
+        const encodedPartHasAllStreams = encodedPartStreams.length === streamsAfterCut.length
+          && encodedPartStreams.every((stream, streamIndex) => stream.codec_type === streamsAfterCut[streamIndex]!.codec_type);
         if (!encodedPartHasAllStreams) console.warn('Smart cut encoded part is missing streams, skipping it', { encodedPartStreams: encodedPartStreams.length, losslessPartStreams: streamsAfterCut.length });
 
         await concatFiles({ paths: encodedPartHasAllStreams ? smartCutSegmentsToConcat : [losslessPartOutPath], outDir: outputDir, outPath: finalOutPath, metadataFromPath: losslessPartOutPath, outFormat, includeAllStreams: true, streams: streamsAfterCut, ffmpegExperimental, preserveMovData, movFastStart, chapters, preserveMetadataOnMerge, videoTimebase, onProgress: onConcatProgress });
