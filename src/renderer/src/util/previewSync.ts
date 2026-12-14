@@ -5,7 +5,8 @@ Differences above 1s are handled by seeking instead.
 */
 export function getPreviewRateFactor(diff: number, currentFactor: number, masterRate = 1) {
   // At high playback rates, the same wall-clock jitter becomes a bigger difference in media time, so use wall-clock seconds for the thresholds
-  const wallDiff = diff / Math.max(1, masterRate);
+  // (but scale by at most 3x, so that all thresholds stay below the 1s seek threshold)
+  const wallDiff = diff / Math.min(3, Math.max(1, masterRate));
   if (wallDiff > 0.3) return 1.5;
   if (wallDiff < -0.3) return 0.75;
   if (wallDiff > 0.1) return 1.05;

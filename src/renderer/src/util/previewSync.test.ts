@@ -22,9 +22,10 @@ describe('getPreviewRateFactor', () => {
   });
 
   test('uses wall-clock time at high playback rates', () => {
-    // 0.5 media seconds at 8x is only ~0.06s of wall-clock time
-    expect(getPreviewRateFactor(0.5, 1, 8)).toBe(1);
-    expect(getPreviewRateFactor(-0.5, 1, 8)).toBe(1);
+    // 0.25 media seconds at 8x is not enough to correct (scaled by at most 3x)
+    expect(getPreviewRateFactor(0.25, 1, 8)).toBe(1);
+    expect(getPreviewRateFactor(-0.25, 1, 8)).toBe(1);
+    expect(getPreviewRateFactor(0.95, 1, 16)).toBe(1.5);
     expect(getPreviewRateFactor(0.9, 1, 8)).toBe(1.05);
     expect(getPreviewRateFactor(0.9, 1, 2)).toBe(1.5);
     // slower than 1x: thresholds are not scaled
