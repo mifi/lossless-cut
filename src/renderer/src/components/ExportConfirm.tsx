@@ -17,6 +17,7 @@ import { primaryTextColor, warningColor } from '../colors';
 import { withBlur } from '../util';
 import getSwal from '../swal';
 import { isMov as ffmpegIsMov } from '../util/streams';
+import { isDroppingMovMetadataForCoverArt } from '../util/muxer';
 import useUserSettings from '../hooks/useUserSettings';
 import styles from './ExportConfirm.module.css';
 import type { SegmentToExport } from '../types';
@@ -132,6 +133,7 @@ function ExportConfirm({
   currentSegIndexSafe,
   segmentsOrInverse,
   mainCopiedThumbnailStreams,
+  isCopyingCoverArt,
   hvc1NeededStreams,
   needSmartCut,
   isEncoding,
@@ -162,6 +164,7 @@ function ExportConfirm({
   currentSegIndexSafe: number,
   segmentsOrInverse: UseSegments['segmentsOrInverse'],
   mainCopiedThumbnailStreams: FFprobeStream[],
+  isCopyingCoverArt: boolean,
   hvc1NeededStreams: FFprobeStream[],
   needSmartCut: boolean,
   isEncoding: boolean,
@@ -207,7 +210,13 @@ function ExportConfirm({
       exportMode: effectiveExportMode === 'segments_to_chapters' ? { text: i18n.t('Segments to chapters mode is active, this means that the file will not be cut. Instead chapters will be created from the segments.') } : undefined,
       problematicStreams: areWeCuttingProblematicStreams ? { warning: true, text: <Trans>Warning: Cutting thumbnail tracks is known to cause problems. Consider disabling track {{ trackNumber: mainCopiedThumbnailStreams[0] ? mainCopiedThumbnailStreams[0].index + 1 : 0 }}.</Trans> } : undefined,
       movFastStart: isMov && isIpod && !movFastStart ? { warning: true, text: t('For the ipod format, it is recommended to activate this option') } : undefined,
-      preserveMovData: isMov && isIpod && preserveMovData ? { warning: true, text: t('For the ipod format, it is recommended to deactivate this option') } : undefined,
+      preserveMovData: (() => {
+        if (!isMov) return undefined;
+        if (isIpod && preserveMovData) return { warning: true, text: t('For the ipod format, it is recommended to deactivate this option') };
+        // https://github.com/mifi/lossless-cut/issues/2933
+        if (isDroppingMovMetadataForCoverArt({ outFormat, preserveMovData, hasAttachedPicture: isCopyingCoverArt })) return { text: t('Custom metadata tags will not be preserved, in order to keep the cover art') };
+        return undefined;
+      })(),
       smartCut: areWeCutting && needSmartCut ? { warning: true, text: t('Smart cut is experimental and will not work on all files.') } : undefined,
       cutMode: areWeCutting && !isEncoding && !keyframeCut ? { text: t('Note: Keyframe cut is recommended for most common files') } : undefined,
       avoidNegativeTs: !isEncoding ? (() => {
@@ -257,7 +266,7 @@ function ExportConfirm({
       specific,
       totalNum: generic.filter((n) => n.warning).length + Object.values(specific).filter((n) => n?.warning).length,
     };
-  }, [effectiveExportMode, areWeCuttingProblematicStreams, mainCopiedThumbnailStreams, isMov, isIpod, movFastStart, t, preserveMovData, areWeCutting, needSmartCut, isEncoding, keyframeCut, enableOverwriteOutput, simpleMode, willMerge, avoidNegativeTs, outFormat, outputPlaybackRate, keyframesEnabled, haveSegmentWithProblematicKeyframe, hvc1NeededStreams]);
+  }, [effectiveExportMode, areWeCuttingProblematicStreams, mainCopiedThumbnailStreams, isMov, isIpod, movFastStart, t, preserveMovData, isCopyingCoverArt, areWeCutting, needSmartCut, isEncoding, keyframeCut, enableOverwriteOutput, simpleMode, willMerge, avoidNegativeTs, outFormat, outputPlaybackRate, keyframesEnabled, haveSegmentWithProblematicKeyframe, hvc1NeededStreams]);
 
   const exportModeDescription = useMemo(() => ({
     segments_to_chapters: t('Don\'t cut the file, but instead export an unmodified original which has chapters generated from segments'),

@@ -17,3 +17,8 @@ test('does not add MOV options to other muxers', () => {
   expect(getMovFlags({ ...options, outFormat: 'matroska' })).toStrictEqual([]);
   expect(getMovFlags({ ...options, outFormat: undefined, hasAttachedPicture: true })).toStrictEqual(['-movflags', '+faststart']);
 });
+
+test('keeps MOV metadata for muxers that cannot write cover art anyway', () => {
+  expect(getMovFlags({ ...options, outFormat: 'mov', hasAttachedPicture: true })).toStrictEqual(['-movflags', 'use_metadata_tags', '-movflags', '+faststart']);
+  expect(getMovFlags({ ...options, outFormat: '3gp', hasAttachedPicture: true, movFastStart: false })).toStrictEqual(['-movflags', 'use_metadata_tags']);
+});

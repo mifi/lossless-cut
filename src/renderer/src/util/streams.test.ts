@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 
-import { getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits, hasAttachedPicture } from './streams';
+import { getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits, isCopyingThumbnailStream } from './streams';
 import type { FFprobeStreamDisposition } from '../../../common/ffprobe';
 import type { LiteFFprobeStream } from '../types';
 
@@ -271,19 +271,19 @@ test('hasFileEdits', () => {
 test('detects only copied attached pictures and respects disposition edits', () => {
   const selectedFilesMeta = { source: { streams: streams1 } };
   const copyFileStreams = [{ path: 'source', streamIds: [0, 1] }];
-  expect(hasAttachedPicture({ allFilesMeta: selectedFilesMeta, copyFileStreams })).toBe(true);
-  expect(hasAttachedPicture({ allFilesMeta: selectedFilesMeta, copyFileStreams: [{ path: 'source', streamIds: [1, 2] }] })).toBe(false);
-  expect(hasAttachedPicture({ allFilesMeta: selectedFilesMeta,
+  expect(isCopyingThumbnailStream({ allFilesMeta: selectedFilesMeta, copyFileStreams })).toBe(true);
+  expect(isCopyingThumbnailStream({ allFilesMeta: selectedFilesMeta, copyFileStreams: [{ path: 'source', streamIds: [1, 2] }] })).toBe(false);
+  expect(isCopyingThumbnailStream({ allFilesMeta: selectedFilesMeta,
     copyFileStreams,
     paramsByFile: new Map([
       ['source', { metadata: {}, paramsByStream: new Map([[0, { metadata: {}, disposition: 'llc_disposition_remove' }]]) }],
     ]) })).toBe(false);
-  expect(hasAttachedPicture({ allFilesMeta: selectedFilesMeta,
+  expect(isCopyingThumbnailStream({ allFilesMeta: selectedFilesMeta,
     copyFileStreams: [{ path: 'cover', streamIds: [0] }],
     paramsByFile: new Map([
       ['cover', { metadata: {}, paramsByStream: new Map([[0, { metadata: {}, disposition: 'attached_pic' }]]) }],
     ]) })).toBe(true);
-  expect(hasAttachedPicture({ allFilesMeta: selectedFilesMeta,
+  expect(isCopyingThumbnailStream({ allFilesMeta: selectedFilesMeta,
     copyFileStreams: [{ path: 'source', streamIds: [2] }],
     paramsByFile: new Map([
       ['source', { metadata: {}, paramsByStream: new Map([[0, { metadata: {}, disposition: 'attached_pic' }]]) }],

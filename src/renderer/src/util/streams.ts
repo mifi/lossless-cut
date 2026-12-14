@@ -285,30 +285,24 @@ export function isStreamThumbnail(stream: Pick<FFprobeStream, 'codec_type' | 'di
   return stream?.codec_type === 'video' && stream.disposition?.[attachedPicDisposition] === 1;
 }
 
-export function hasAttachedPicture({ allFilesMeta, copyFileStreams, paramsByFile }: {
-  allFilesMeta: Record<string, Pick<AllFilesMeta[string], 'streams'>>,
-  copyFileStreams: CopyfileStreams,
-  paramsByFile?: ParamsByFile,
-}) {
-  return copyFileStreams.some(({ path, streamIds }) => streamIds.some((streamId) => {
-    const disposition = paramsByFile?.get(path)?.paramsByStream.get(streamId)?.disposition;
-    if (disposition != null) return disposition === attachedPicDisposition;
-    const stream = allFilesMeta[path]?.streams.find((s) => s.index === streamId);
-    return stream != null && isStreamThumbnail(stream);
-  }));
-}
-
 /** Resolves every stream that is going to be copied to the output. Unknown streams resolve to `undefined`. */
 const getCopiedStreams = ({ allFilesMeta, copyFileStreams }: {
   allFilesMeta: AllFilesStreamMeta,
   copyFileStreams: CopyfileStreams,
 }) => copyFileStreams.flatMap(({ path, streamIds }) => streamIds.map((streamId) => getStreamById({ allFilesMeta, streamId, path })));
 
-function isCopyingThumbnailStream({ allFilesMeta, copyFileStreams }: {
+/** Whether any copied stream is cover art. If `paramsByFile` is given, a disposition set by the user (e.g. "Set current frame as cover art") overrides the stream's own. */
+export function isCopyingThumbnailStream({ allFilesMeta, copyFileStreams, paramsByFile }: {
   allFilesMeta: AllFilesStreamMeta,
   copyFileStreams: CopyfileStreams,
+  paramsByFile?: ParamsByFile | undefined,
 }) {
-  return getCopiedStreams({ allFilesMeta, copyFileStreams }).some((stream) => stream != null && isStreamThumbnail(stream));
+  return copyFileStreams.some(({ path, streamIds }) => streamIds.some((streamId) => {
+    const disposition = paramsByFile?.get(path)?.paramsByStream.get(streamId)?.disposition;
+    if (disposition != null) return disposition === attachedPicDisposition;
+    const stream = getStreamById({ allFilesMeta, streamId, path });
+    return stream != null && isStreamThumbnail(stream);
+  }));
 }
 
 /**

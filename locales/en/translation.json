@@ -172,6 +172,7 @@
   "Current setting": "Current setting",
   "Current time": "Current time",
   "Custom FFmpeg directory (experimental)": "Custom FFmpeg directory (experimental)",
+  "Custom metadata tags will not be preserved, in order to keep the cover art": "Custom metadata tags will not be preserved, in order to keep the cover art",
   "Custom working directory": "Custom working directory",
   "Cut": "Cut",
   "Cut at the preceding keyframe (not accurate time.) Equiv to": "Cut at the preceding keyframe (not accurate time.) Equiv to",

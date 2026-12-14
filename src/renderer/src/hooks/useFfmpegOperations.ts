@@ -6,7 +6,7 @@ import i18n from 'i18next';
 
 import { getSuffixedOutPath, transferTimestamps, getOutFileExtension, getOutDir, getHtml5ifiedPath, unlinkWithRetry, getFrameDuration, isMac, html5ifiedPrefix, html5dummySuffix, assertFileExists, decodeText, isExecaError, getStdioString } from '../util';
 import { isCuttingStart, isCuttingEnd, runFfmpegWithProgress, getFfCommandLine, getDuration, createChaptersFromSegments, readFileFfprobeMeta, getExperimentalArgs, getVideoTimescaleArgs, logStdoutStderr, runFfmpegConcat, RefuseOverwriteError, runFfmpeg } from '../ffmpeg';
-import { flacEncodeArgs, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasAttachedPicture, isCropActive, isAspectRatioActive } from '../util/streams';
+import { flacEncodeArgs, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, isCopyingThumbnailStream, isCropActive, isAspectRatioActive } from '../util/streams';
 import { needsSmartCut, getCodecParams } from '../smartcut';
 import { getGuaranteedSegments, isDurationValid } from '../segments';
 import type { FFprobeStream } from '../../../common/ffprobe';
@@ -170,9 +170,11 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
       }
 
       const { streamIdsToCopy, excludedStreamIds } = getStreamIdsToCopy({ streams, includeAllStreams });
+      const concatFilesMeta = { [metadataFromPath]: { streams } };
+      const concatCopyFileStreams = [{ path: metadataFromPath, streamIds: streamIdsToCopy }];
       const mapStreamsArgs = getMapStreamsArgs({
-        allFilesMeta: { [metadataFromPath]: { streams } },
-        copyFileStreams: [{ path: metadataFromPath, streamIds: streamIdsToCopy }],
+        allFilesMeta: concatFilesMeta,
+        copyFileStreams: concatCopyFileStreams,
         outFormat,
         manuallyCopyDisposition: true,
         needFlac: true, // https://github.com/mifi/lossless-cut/issues/2636
@@ -195,7 +197,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
 
         ...(chaptersInputIndex != null ? ['-map_chapters', String(chaptersInputIndex)] : []),
 
-        ...getMovFlags({ outFormat, preserveMovData, movFastStart, hasAttachedPicture: hasAttachedPicture({ allFilesMeta: { [metadataFromPath]: { streams } }, copyFileStreams: [{ path: metadataFromPath, streamIds: streamIdsToCopy }] }) }),
+        ...getMovFlags({ outFormat, preserveMovData, movFastStart, hasAttachedPicture: isCopyingThumbnailStream({ allFilesMeta: concatFilesMeta, copyFileStreams: concatCopyFileStreams }) }),
         ...getMatroskaFlags(outFormat),
 
         // See https://github.com/mifi/lossless-cut/issues/170
@@ -461,7 +463,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
 
       ...(shortestFlag ? ['-shortest'] : []),
 
-      ...getMovFlags({ outFormat, preserveMovData, movFastStart, hasAttachedPicture: hasAttachedPicture({ allFilesMeta, copyFileStreams: copyFileStreamsFiltered, paramsByFile }) }),
+      ...getMovFlags({ outFormat, preserveMovData, movFastStart, hasAttachedPicture: isCopyingThumbnailStream({ allFilesMeta, copyFileStreams: copyFileStreamsFiltered, paramsByFile }) }),
       ...getMatroskaFlags(outFormat),
 
       ...customFileMetadataArgs,
