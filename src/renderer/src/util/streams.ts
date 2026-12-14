@@ -393,8 +393,11 @@ function resetAudioTrack(video: ChromiumHTMLVideoElement) {
 
 // https://github.com/mifi/lossless-cut/issues/256
 export function enableVideoTrack(video: ChromiumHTMLVideoElement, index: number | undefined) {
+  // Same as in enableAudioTrack: if the native player has no track for this stream, FFmpeg-assisted playback is used.
+  // Deselecting all native video tracks would then make Chromium end playback if no audio track is enabled (observed in Chromium).
+  if (index != null && getVideoTrackForStreamIndex(video, index) == null) return;
+
   if (index == null) {
-    console.log('Resetting video track');
     resetVideoTrack(video);
     return;
   }
@@ -406,8 +409,12 @@ export function enableVideoTrack(video: ChromiumHTMLVideoElement, index: number 
 }
 
 export function enableAudioTrack(video: ChromiumHTMLVideoElement, index: number | undefined) {
+  // FFmpeg-assisted playback may use an audio-only dummy as the timeline clock.
+  // Source stream indexes need not exist in that file. Disabling its only track
+  // makes Chromium end playback, so leave native tracks alone in that case.
+  if (index != null && getAudioTrackForStreamIndex(video, index) == null) return;
+
   if (index == null) {
-    console.log('Resetting audio track');
     resetAudioTrack(video);
     return;
   }
