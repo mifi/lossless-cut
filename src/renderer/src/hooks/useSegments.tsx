@@ -351,9 +351,10 @@ function useSegments({ filePath, workingRef, setWorking, setProgress, videoStrea
     const { start, end } = currentCutSegOrWholeTimeline;
     if (!videoStream) return;
     invariant(filePath != null);
-    deleteCurrentCutSeg();
     const keyframes = (await readFrames({ filePath, from: start, to: end, streamIndex: videoStream.index })).filter((frame) => frame.keyframe);
     const newSegments = mapTimesToSegments(keyframes.map((keyframe) => keyframe.time), true);
+    // only delete the segment that we are replacing once we have something to replace it with
+    if (newSegments.length > 0) deleteCurrentCutSeg();
     loadCutSegments({ segments: newSegments, append: true, getNextCurrentSegIndex: (edl) => edl.length - 1, clampDuration: fileDuration });
   }, [currentCutSegOrWholeTimeline, deleteCurrentCutSeg, fileDuration, filePath, loadCutSegments, videoStream]);
 
