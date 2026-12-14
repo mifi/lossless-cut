@@ -1,7 +1,7 @@
 import invariant from 'tiny-invariant';
 import type { FFprobeStream, FFprobeStreamDisposition } from '../../../common/ffprobe';
 import type { AvoidNegativeTs } from '../../../common/types';
-import type { AllFilesMeta, BsfAspectRatioParams, BsfCropParams, ChromiumHTMLAudioElement, ChromiumHTMLVideoElement, CopyfileStreams, FileParams, LiteFFprobeStream, StreamParams } from '../types';
+import type { AllFilesMeta, BsfAspectRatioParams, BsfCropParams, ChromiumHTMLAudioElement, ChromiumHTMLVideoElement, CopyfileStreams, FileParams, LiteFFprobeStream, ParamsByFile, StreamParams } from '../types';
 import type { FileStream } from '../ffmpeg';
 
 
@@ -291,11 +291,18 @@ const getCopiedStreams = ({ allFilesMeta, copyFileStreams }: {
   copyFileStreams: CopyfileStreams,
 }) => copyFileStreams.flatMap(({ path, streamIds }) => streamIds.map((streamId) => getStreamById({ allFilesMeta, streamId, path })));
 
-function isCopyingThumbnailStream({ allFilesMeta, copyFileStreams }: {
+/** Whether any copied stream is cover art. If `paramsByFile` is given, a disposition set by the user (e.g. "Set current frame as cover art") overrides the stream's own. */
+export function isCopyingThumbnailStream({ allFilesMeta, copyFileStreams, paramsByFile }: {
   allFilesMeta: AllFilesStreamMeta,
   copyFileStreams: CopyfileStreams,
+  paramsByFile?: ParamsByFile | undefined,
 }) {
-  return getCopiedStreams({ allFilesMeta, copyFileStreams }).some((stream) => stream != null && isStreamThumbnail(stream));
+  return copyFileStreams.some(({ path, streamIds }) => streamIds.some((streamId) => {
+    const disposition = paramsByFile?.get(path)?.paramsByStream.get(streamId)?.disposition;
+    if (disposition != null) return disposition === attachedPicDisposition;
+    const stream = getStreamById({ allFilesMeta, streamId, path });
+    return stream != null && isStreamThumbnail(stream);
+  }));
 }
 
 /**
