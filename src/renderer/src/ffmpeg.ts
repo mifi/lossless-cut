@@ -8,6 +8,7 @@ import invariant from 'tiny-invariant';
 import z from 'zod';
 
 import { pcmAudioCodecs, isMov } from './util/streams';
+import { getReadIntervalsArgs, parseFfprobePackets } from './util/frames';
 import { decodeText, isExecaError, safeCreateBlob } from './util';
 import { isDurationValid } from './segments';
 import type { FFprobeChapter, FFprobeFormat, FFprobeProbeResult, FFprobeStream } from '../../common/ffprobe';
@@ -70,16 +71,9 @@ export async function readFrames({ filePath, from, to, streamIndex }: {
   to?: number | undefined,
   streamIndex: number,
 }) {
-  const intervalsArgs = from != null && to != null ? ['-read_intervals', `${from}%${to}`] : [];
-  const { stdout } = await runFfprobe(['-v', 'error', ...intervalsArgs, '-show_packets', '-select_streams', String(streamIndex), '-show_entries', 'packet=pts_time,flags', '-of', 'json', filePath], { logCli: false });
+  const { stdout } = await runFfprobe(['-v', 'error', ...getReadIntervalsArgs({ from, to }), '-show_packets', '-select_streams', String(streamIndex), '-show_entries', 'packet=pts_time,flags:format=start_time', '-of', 'json', filePath], { logCli: false });
   const createdAt = new Date();
-  const packetsFiltered: Frame[] = (JSON.parse(decodeText(stdout)).packets as { flags: string, pts_time: string }[])
-    .map((p) => ({
-      keyframe: p.flags.startsWith('K'),
-      time: parseFloat(p.pts_time),
-      createdAt,
-    }))
-    .filter((p) => !Number.isNaN(p.time));
+  const packetsFiltered: Frame[] = parseFfprobePackets(JSON.parse(decodeText(stdout))).map((p) => ({ ...p, createdAt }));
 
   return sortBy(packetsFiltered, 'time');
 }
