@@ -8,6 +8,7 @@ import isDev from './isDev';
 import type { ChromiumHTMLVideoElement } from './types';
 import type { FFprobeStream } from '../../common/ffprobe';
 import { getFrameDuration } from './util';
+import { getPreviewRateFactor } from './util/previewSync';
 import type { AudioStreamInfo, FfmpegHwAccel } from '../../common/types';
 
 const { compatPlayer: { createMediaSourceStream } } = window.require('@electron/remote').require('./index.js');
@@ -54,16 +55,15 @@ async function startPlayback({ path, slaveVideo, masterVideo, videoStreamIndex, 
   let streamTimestamp: number | undefined;
   let lastRemoveTimestamp = seekTo;
 
-  const setPlaybackRate = (r: number) => {
-    const maxAllowedPlaybackRate = 16; // or else we get an error in Chromium
-    const newAdjustedRate = Math.min(maxAllowedPlaybackRate, r * masterVideo.playbackRate);
-    if (slaveVideo.playbackRate === newAdjustedRate) {
-      return false;
-    }
+  let rateFactor = 1; // relative to the master's playback rate (the rate selected by the user)
 
+  // call this on every sync tick, so that the slave always follows the master's current playback rate
+  const setPlaybackRate = (factor: number) => {
+    rateFactor = factor;
+    // outside of this range we get an error, or muted audio, in Chromium
+    const newAdjustedRate = Math.max(0.0625, Math.min(16, factor * masterVideo.playbackRate));
     // eslint-disable-next-line no-param-reassign
-    slaveVideo.playbackRate = newAdjustedRate;
-    return true;
+    if (slaveVideo.playbackRate !== newAdjustedRate) slaveVideo.playbackRate = newAdjustedRate;
   };
 
   const setStandardPlaybackRate = () => setPlaybackRate(1);
@@ -275,12 +275,10 @@ async function startPlayback({ path, slaveVideo, masterVideo, videoStreamIndex, 
           // eslint-disable-next-line no-param-reassign
           slaveVideo.currentTime = masterVideo.currentTime;
           setStandardPlaybackRate();
-        } else if (playbackDiff != null && playbackDiff > 0.3) {
-          if (setPlaybackRate(1.5)) {
-            console.warn(`Playback behind by ${playbackDiff}s, speeding up playback`);
-          }
         } else {
-          setStandardPlaybackRate();
+          const newRateFactor = getPreviewRateFactor(playbackDiff, rateFactor, masterVideo.playbackRate);
+          if (newRateFactor !== rateFactor) console.log(`Playback ${playbackDiff > 0 ? 'behind' : 'ahead'} master player time by ${playbackDiff}s, setting playback rate factor ${newRateFactor}`);
+          setPlaybackRate(newRateFactor);
         }
       }
 
