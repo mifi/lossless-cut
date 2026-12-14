@@ -5,7 +5,7 @@ import invariant from 'tiny-invariant';
 import i18n from 'i18next';
 
 import { getSuffixedOutPath, transferTimestamps, getOutFileExtension, getOutDir, getHtml5ifiedPath, unlinkWithRetry, getFrameDuration, isMac, html5ifiedPrefix, html5dummySuffix, assertFileExists, decodeText, isExecaError, getStdioString } from '../util';
-import { isCuttingStart, isCuttingEnd, runFfmpegWithProgress, getFfCommandLine, getDuration, createChaptersFromSegments, readFileFfprobeMeta, getExperimentalArgs, getVideoTimescaleArgs, logStdoutStderr, runFfmpegConcat, RefuseOverwriteError, runFfmpeg } from '../ffmpeg';
+import { isCuttingStart, isCuttingEnd, runFfmpegWithProgress, getFfCommandLine, getDuration, createChaptersFromSegments, readFileFfprobeMeta, getExperimentalArgs, getVideoTimescaleArgs, logStdoutStderr, runFfmpegConcat, RefuseOverwriteError, runFfmpeg, findKeyframeNearTime } from '../ffmpeg';
 import { flacEncodeArgs, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, isCropActive, isAspectRatioActive } from '../util/streams';
 import { needsSmartCut, getCodecParams } from '../smartcut';
 import { getGuaranteedSegments, isDurationValid } from '../segments';
@@ -546,14 +546,18 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
       getVideoArgs,
     });
 
+    // Some demuxers (e.g. MPEG-TS) don't seek to the keyframe *before* the `-ss` time, so decoding would only start at the next keyframe,
+    // and we would lose the frames that we want to encode. So we seek the input to the keyframe before `cutFrom`, then trim with an output `-ss`
+    const seekFrom = await findKeyframeNearTime({ filePath, streamIndex: videoStreamIndex, time: cutFrom, mode: 'before' }) ?? cutFrom;
+
     const ffmpegArgs = [
       '-hide_banner',
       // No progress if we set loglevel warning :(
       // '-loglevel', 'warning',
 
-      '-ss', formatFfmpegNumber(cutFrom), // if we don't -ss before -i, seeking will be slow for long files, see https://github.com/mifi/lossless-cut/issues/126#issuecomment-1135451043
+      '-ss', formatFfmpegNumber(seekFrom), // if we don't -ss before -i, seeking will be slow for long files, see https://github.com/mifi/lossless-cut/issues/126#issuecomment-1135451043
       '-i', filePath,
-      '-ss', '0', // If we don't do this, the output seems to start with an empty black after merging with the encoded part
+      '-ss', formatFfmpegNumber(cutFrom - seekFrom), // Also needed (even if 0), else the output seems to start with an empty black after merging with the encoded part
       '-t', formatFfmpegNumber(cutTo - cutFrom),
 
       ...mapStreamsArgs,
