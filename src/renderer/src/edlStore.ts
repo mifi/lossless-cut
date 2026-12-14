@@ -5,7 +5,7 @@ import { ZodError } from 'zod';
 
 import { parseSrtToSegments, formatSrt, parseCuesheet, parseXmeml, parseFcpXml, parseCsv, parseCutlist, parsePbf, parseEdl, formatCsvHuman, formatTsvHuman, formatCsvFrames, formatCsvSeconds, parseCsvTime, getFrameValParser, parseDvAnalyzerSummaryTxt, parseOtio } from './edlFormats';
 import { askForYouTubeInput, showOpenDialog } from './dialogs';
-import { fsOperationWithRetry, getOutPath } from './util';
+import { getOutPath } from './util';
 import type { EdlExportType, EdlFileType, EdlImportType, GetFrameCount, LlcProject, SegmentBase, StateSegment } from './types';
 import { llcProjectV1Schema, llcProjectV2Schema } from './types';
 import { mapSaveableSegments } from './segments';
@@ -95,7 +95,7 @@ export async function saveLlcProject({ savePath, mediaFilePath, cutSegments }: {
     cutSegments: mapSaveableSegments(cutSegments),
   };
   // atomic, so that the project file is never left corrupt (it is autosaved often)
-  await writeFileAtomic({ ...fsPromises, rename: async (from, to) => fsOperationWithRetry(async () => fsPromises.rename(from, to)) }, savePath, JSON5.stringify(projectData, null, 2));
+  await writeFileAtomic(fsPromises, savePath, JSON5.stringify(projectData, null, 2));
 }
 
 export async function loadLlcProject(path: string) {
