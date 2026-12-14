@@ -44,7 +44,7 @@ export default ({ appendFfmpegCommandLog, formatTimecode, treatInputFileModified
     filter?: string | undefined,
     onProgress: (a: number) => void,
     outputTimestamps: boolean,
-    // only used when not `outputTimestamps`: frame numbers start from 1 on every call, so calls for different segments need different prefixes
+    /** Put before the frame number (not used with `outputTimestamps`), see `getExtractedFramesSegPrefix` */
     segPrefix: string,
   }) => {
     // fail fast with a helpful message if the source file has been moved/deleted since it was opened
@@ -52,20 +52,24 @@ export default ({ appendFfmpegCommandLog, formatTimecode, treatInputFileModified
 
     const getSuffix = (prefix: string) => `${prefix}.${captureFormat}`;
 
-    const tmpSuffix = 'llc-tmp-frame-capture-';
-    const numDigits = getNumDigits(estimatedMaxNumFiles);
-    const pattern = outputTimestamps ? `${tmpSuffix}%d` : `${segPrefix}%0${numDigits}d`;
-    const outPathTemplate = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: getSuffix(pattern) });
-    const { args, hasFrames } = await ffmpeg.captureFrames({ from: fromTime, to: toTime, videoPath: filePath, outPathTemplate, captureFormat, quality, filter, framePts: outputTimestamps, onProgress });
-    appendFfmpegCommandLog(args);
-    if (!hasFrames) return undefined;
-
     if (!outputTimestamps) {
-      return getSuffixedOutPath({ customOutDir, filePath, nameSuffix: getSuffix(`${segPrefix}${'1'.padStart(numDigits, '0')}`) }); // mimic ffmpeg output
+      const numDigits = getNumDigits(estimatedMaxNumFiles);
+      const outPathTemplate = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: getSuffix(`${segPrefix}%0${numDigits}d`) });
+      const firstFileOutPath = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: getSuffix(`${segPrefix}${'1'.padStart(numDigits, '0')}`) }); // mimic ffmpeg output
+
+      const args = await ffmpeg.captureFrames({ from: fromTime, to: toTime, videoPath: filePath, outPathTemplate, captureFormat, quality, filter, onProgress });
+      appendFfmpegCommandLog(args);
+
+      return firstFileOutPath;
     }
 
     // capture frames with timestamps
     // see https://github.com/mifi/lossless-cut/issues/1139
+
+    const tmpSuffix = 'llc-tmp-frame-capture-';
+    const outPathTemplate = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: getSuffix(`${tmpSuffix}%d`) });
+    const args = await ffmpeg.captureFrames({ from: fromTime, to: toTime, videoPath: filePath, outPathTemplate, captureFormat, quality, filter, framePts: true, onProgress });
+    appendFfmpegCommandLog(args);
 
     const outDir = getOutDir(customOutDir, filePath);
     const files = await readdir(outDir);

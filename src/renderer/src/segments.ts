@@ -275,28 +275,12 @@ export function formatSegNum(segIndex: number, numSegments: number, minLength = 
   return `${segIndex + 1}`.padStart(Math.max(numDigits, minLength), '0');
 }
 
-// File name prefixes (before the frame number) of the frames extracted from each segment, when files are named by frame number.
-// Frame numbers start from 1 for every segment, so with more than one segment, the segment number is included
-// (like `SEG_SUFFIX` when exporting), or the segments would overwrite each other's files https://github.com/mifi/lossless-cut/issues/3216
-export function getExtractedFramesSegPrefixes(segments: { originalIndex: number }[], minLength = 0) {
-  if (segments.length <= 1) return segments.map(() => '');
-  const maxOriginalIndex = maxBy(segments, (segment) => segment.originalIndex)!.originalIndex;
-  return segments.map((segment) => `seg${formatSegNum(segment.originalIndex, maxOriginalIndex + 1, minLength)}-`);
-}
-
-export async function captureFramesForSegments(
-  segments: (SegmentBase & { originalIndex: number })[],
-  minLength: number,
-  capture: (segment: SegmentBase, segPrefix: string, index: number) => Promise<string | undefined>,
-) {
-  const segPrefixes = getExtractedFramesSegPrefixes(segments, minLength);
-  let lastOutPath: string | undefined;
-  for (const [index, segment] of segments.entries()) {
-    const outPath = await capture(segment, segPrefixes[index]!, index);
-    if (outPath != null) lastOutPath = outPath;
-  }
-  return lastOutPath;
-}
+// Frame numbers start from 1 for every segment, so if the file has more than one segment, we put the segment number before
+// the frame number (like `SEG_SUFFIX` when exporting), or frames extracted from different segments overwrite each other.
+// https://github.com/mifi/lossless-cut/issues/3216
+export const getExtractedFramesSegPrefix = ({ originalIndex, numSegments, minLength }: { originalIndex: number, numSegments: number, minLength?: number }) => (
+  numSegments > 1 ? `seg${formatSegNum(originalIndex, numSegments, minLength)}-` : ''
+);
 
 export const filterNonMarkers = <T extends { end?: number | undefined }>(segments: T[]) => segments.flatMap(({ end, ...rest }) => (end != null ? [{
   ...rest,

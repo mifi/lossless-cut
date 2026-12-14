@@ -93,7 +93,7 @@ import { askExtractFramesAsImages } from './dialogs/extractFrames';
 import type { CleanupChoicesType, OpenFileResponse } from './dialogs';
 import { askForOutDir, askForImportChapters, askForFileOpenAction, showDiskFull, showExportFailedDialog, showConcatFailedDialog, openYouTubeChaptersDialog, showRefuseToOverwrite, showOpenDialog, showMuxNotSupported, promptDownloadMediaUrl, showOutputNotWritable, deleteFiles, mustDisallowVob, toastError } from './dialogs';
 import { openSendReportDialog } from './reporting';
-import { sortSegments, convertSegmentsToChaptersWithGaps, hasAnySegmentOverlap, isDurationValid, getPlaybackAction, getSegmentTags, filterNonMarkers, isInitialSegment, captureFramesForSegments } from './segments';
+import { sortSegments, convertSegmentsToChaptersWithGaps, hasAnySegmentOverlap, isDurationValid, getPlaybackAction, getSegmentTags, filterNonMarkers, isInitialSegment, getExtractedFramesSegPrefix } from './segments';
 import type { GenerateMergedOutFileNamesParams, GeneratedOutFileNames } from './util/outputNameTemplate';
 import { generateCutFileNames as generateCutFileNamesRaw, generateCutMergedFileNames as generateCutMergedFileNamesRaw, generateMergedFileNames as generateMergedFileNamesRaw, defaultCutFileTemplate, defaultCutMergedFileTemplate, defaultMergedFileTemplate } from './util/outputNameTemplate';
 import { rightBarWidth, leftBarWidth, ffmpegExtractWindow, zoomMax } from './util/constants';
@@ -1346,6 +1346,8 @@ function App() {
 
       setProgress(0);
 
+      let lastOutPath: string | undefined;
+
       const segmentProgresses: Record<number, number> = {};
       const handleSegmentProgress = (segIndex: number, segmentProgress: number) => {
         segmentProgresses[segIndex] = segmentProgress;
@@ -1353,20 +1355,12 @@ function App() {
         setProgress(totalProgress / segments.length);
       };
 
-      const lastOutPath = await captureFramesForSegments(segments, outputFileNameMinZeroPadding, ({ start, end }, segPrefix, index) => captureFramesRange({
-        customOutDir,
-        filePath,
-        fps: detectedFps,
-        fromTime: start,
-        toTime: end,
-        estimatedMaxNumFiles: captureFramesResponse.estimatedMaxNumFiles,
-        captureFormat,
-        quality: captureFrameQuality,
-        filter: captureFramesResponse.filter,
-        outputTimestamps: captureFrameFileNameFormat === 'timestamp',
-        segPrefix,
-        onProgress: (segmentProgress) => handleSegmentProgress(index, segmentProgress),
-      }));
+      for (const [index, segment] of segments.entries()) {
+        const { start, end, originalIndex } = segment;
+        invariant(filePath != null);
+        const segPrefix = getExtractedFramesSegPrefix({ originalIndex, numSegments: cutSegments.length, minLength: outputFileNameMinZeroPadding });
+        lastOutPath = await captureFramesRange({ customOutDir, filePath, fps: detectedFps, fromTime: start, toTime: end, estimatedMaxNumFiles: captureFramesResponse.estimatedMaxNumFiles, captureFormat, quality: captureFrameQuality, filter: captureFramesResponse.filter, outputTimestamps: captureFrameFileNameFormat === 'timestamp', segPrefix, onProgress: (segmentProgress) => handleSegmentProgress(index, segmentProgress) });
+      }
       if (!hideAllNotifications && lastOutPath != null) {
         showOsNotification(i18n.t('Frames have been extracted'));
         openExportFinishedDialog({ filePath: lastOutPath, children: <div style={{ wordWrap: 'break-word' }}>{i18n.t('Frames extracted to: {{path}}', { path: outputDir })}</div> });
@@ -1378,7 +1372,7 @@ function App() {
       setWorking(undefined);
       setProgress(undefined);
     }
-  }, [filePath, detectedFps, workingRef, getFrameCount, setWorking, outputFileNameMinZeroPadding, hideAllNotifications, captureFramesRange, customOutDir, captureFormat, captureFrameQuality, captureFrameFileNameFormat, showOsNotification, openExportFinishedDialog, outputDir, handleError]);
+  }, [filePath, detectedFps, workingRef, getFrameCount, setWorking, cutSegments.length, outputFileNameMinZeroPadding, hideAllNotifications, captureFramesRange, customOutDir, captureFormat, captureFrameQuality, captureFrameFileNameFormat, showOsNotification, openExportFinishedDialog, outputDir, handleError]);
 
   const extractCurrentSegmentFramesAsImages = useCallback(() => {
     if (currentCutSeg != null) extractSegmentsFramesAsImages([{ ...currentCutSeg, originalIndex: currentSegIndexSafe }]);

@@ -460,7 +460,6 @@ export async function captureFrames({ from, to, videoPath, outPathTemplate, qual
   captureFormat: CaptureFormat,
 }) {
   const args = [
-    '-progress', 'pipe:1',
     '-ss', String(from),
     '-i', videoPath,
     ...(to != null ? ['-t', String(Math.max(0, to - from))] : []),
@@ -489,18 +488,11 @@ export async function captureFrames({ from, to, videoPath, outPathTemplate, qual
     handleProgress(process, to - from, onProgress);
   }
 
-  // A filter can select no frames even when FFmpeg succeeds. A file from a previous run may already exist.
-  assert.ok(process.stdout != null);
-  let hasFrames = false;
-  readline.createInterface({ input: process.stdout }).on('line', (line) => {
-    if (/^frame=[1-9]\d*$/.test(line)) hasFrames = true;
-  });
-
   await process;
 
   onProgress(1);
 
-  return { args, hasFrames };
+  return args;
 }
 
 function getCaptureFrameArgs({ timestamp, videoPath, quality, captureFormat }: {
