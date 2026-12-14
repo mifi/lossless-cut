@@ -138,21 +138,18 @@ function getSavedBounds() {
   const options: BrowserWindowConstructorOptions = {};
   if (bounds) {
     const area = electron.screen.getDisplayMatching(bounds).workArea;
-    // If the saved position still valid (the window is entirely inside the display area), use it.
-    if (
-      bounds.x >= area.x
+    // Use the saved size, but not larger than the display's work area
+    const width = Math.min(bounds.width, area.width);
+    const height = Math.min(bounds.height, area.height);
+    // Use the saved position if the window is still entirely inside the display's work area, else center it on that display
+    const fits = bounds.x >= area.x
       && bounds.y >= area.y
-      && bounds.x + bounds.width <= area.x + area.width
-      && bounds.y + bounds.height <= area.y + area.height
-    ) {
-      options.x = bounds.x;
-      options.y = bounds.y;
-    }
-    // If the saved size is still valid, use it.
-    if (bounds.width <= area.width || bounds.height <= area.height) {
-      options.width = bounds.width;
-      options.height = bounds.height;
-    }
+      && bounds.x + width <= area.x + area.width
+      && bounds.y + height <= area.y + area.height;
+    options.x = fits ? bounds.x : Math.round(area.x + (area.width - width) / 2);
+    options.y = fits ? bounds.y : Math.round(area.y + (area.height - height) / 2);
+    options.width = width;
+    options.height = height;
   }
   return {
     options,
@@ -387,6 +384,7 @@ async function init() {
 
     ipcMain.on('apiActionResponse', (_e, { id }) => {
       apiActionRequests.get(id)?.();
+      apiActionRequests.delete(id);
     });
 
     logger.info('Waiting for app to become ready');
