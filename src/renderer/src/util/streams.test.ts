@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 
-import { getEffectiveAvoidNegativeTs, getFormatUnsupportedStreams, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
+import { getEffectiveAvoidNegativeTs, getFormatUnsupportedStreams, getSmartCutStreams, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
 import type { FFprobeStreamDisposition } from '../../../common/ffprobe';
 import type { LiteFFprobeStream } from '../types';
 
@@ -283,4 +283,13 @@ test('getFormatUnsupportedStreams', () => {
   // lossy mode encodes the video
   expect(getFormatUnsupportedStreams({ streams: [h264, opus], outFormat: 'webm', lossyMode: { videoEncoder: 'libsvtav1' } })).toStrictEqual([]);
   expect(getFormatUnsupportedStreams({ streams: [vp9, opus], outFormat: 'webm', lossyMode: { videoEncoder: 'libx264' } })).toStrictEqual([vp9]);
+});
+
+test('getSmartCutStreams', () => {
+  const video1 = { index: 0, codec_type: 'video' } as const;
+  const video2 = { index: 1, codec_type: 'video' } as const;
+  const audio = { index: 2, codec_type: 'audio' } as const;
+  const coverArt = { index: 3, codec_type: 'video' } as const;
+  expect(getSmartCutStreams([video1, video2, audio, coverArt], 1)).toStrictEqual([video2, audio]);
+  expect(getSmartCutStreams([audio, coverArt], undefined)).toStrictEqual([audio]);
 });

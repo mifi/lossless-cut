@@ -355,6 +355,11 @@ export function getKeyframeCutSeekCompensation({ formatName, streams, cutFrom }:
   return 3 / 23 + 0.001;
 }
 
+/** With smart cut and lossy mode, we only cut/encode *one* video stream, and copy all other non-video streams (no cover art) */
+export const getSmartCutStreams = <T extends Pick<FFprobeStream, 'index' | 'codec_type'>>(streams: T[], videoStreamIndex: number | undefined) => (
+  streams.filter((stream) => stream.index === videoStreamIndex || stream.codec_type !== 'video')
+);
+
 // ffmpeg's WebM muxer refuses any other codec, see `mkv_init` in libavformat/matroskaenc.c
 const webmCodecs = new Set(['vp8', 'vp9', 'av1', 'vorbis', 'opus', 'webvtt']);
 const lossyModeCodecs = { libx264: 'h264', libx265: 'hevc', libsvtav1: 'av1' } satisfies Record<LossyMode['videoEncoder'], string>;

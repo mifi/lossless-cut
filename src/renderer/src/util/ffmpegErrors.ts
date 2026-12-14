@@ -1,5 +1,7 @@
 // e.g. "[out#0/webm @ 0x55c1837ba440] Could not write header (incorrect codec parameters ?): Invalid argument"
-const muxHeaderErrorRegex = /^\[out#\d+\/(\w+) @ 0x[\da-f]+\] Could not write header \(incorrect codec parameters \?\)/;
+// or from ffmpeg < 6.1: "Could not write header for output file #0 (incorrect codec parameters ?): Invalid argument"
+// Only these errors mean that the muxer refused the streams (e.g. "Function not implemented" for opus in WAV), others can be I/O errors
+const muxHeaderErrorRegex = /^(?:\[out#\d+\/(\w+) @ 0x[\da-f]+\] Could not write header|Could not write header for output file #\d+) \(incorrect codec parameters \?\): (?:Invalid argument|Function not implemented)/;
 
 const splitLines = (stderr: string) => stderr.split(/\r?\n|\r/);
 
@@ -10,6 +12,7 @@ export const hasMuxHeaderError = (stderr: string) => splitLines(stderr).some((li
 export function getMuxNotSupportedReason(stderr: string) {
   const lines = splitLines(stderr);
   const headerErrorIndex = lines.findIndex((line) => muxHeaderErrorRegex.test(line));
+  // the old error format doesn't tell which muxer it is
   const muxer = lines[headerErrorIndex]?.match(muxHeaderErrorRegex)?.[1];
   if (muxer == null) return undefined;
   const muxerLinePrefix = new RegExp(`^\\[${muxer} @ 0x[\\da-f]+\\] `);

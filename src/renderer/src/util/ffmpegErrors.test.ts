@@ -22,6 +22,10 @@ Conversion failed!
 test('hasMuxHeaderError', () => {
   expect(hasMuxHeaderError(webmStderr)).toBe(true);
   expect(hasMuxHeaderError('[out#0/wav @ 0x564953d14ec0] Could not write header (incorrect codec parameters ?): Function not implemented')).toBe(true);
+  // ffmpeg < 6.1
+  expect(hasMuxHeaderError('Could not write header for output file #0 (incorrect codec parameters ?): Invalid argument')).toBe(true);
+  // I/O errors are not about the codecs
+  expect(hasMuxHeaderError('[out#0/mp4 @ 0x55c1837ba440] Could not write header (incorrect codec parameters ?): Input/output error')).toBe(false);
   expect(hasMuxHeaderError('Conversion failed!')).toBe(false);
 });
 
@@ -31,5 +35,6 @@ test('getMuxNotSupportedReason', () => {
   expect(getMuxNotSupportedReason(ipodStderr.replaceAll('\n', '\r\n'))).toBe('Could not find tag for codec mp3 in stream #0, codec not currently supported in container');
   // lines from other muxers/decoders are ignored
   expect(getMuxNotSupportedReason('[mp4 @ 0x1] something\n[out#0/wav @ 0x2] Could not write header (incorrect codec parameters ?): Invalid argument')).toBeUndefined();
+  expect(getMuxNotSupportedReason('[webm @ 0x1] Only VP8 [...]\nCould not write header for output file #0 (incorrect codec parameters ?): Invalid argument')).toBeUndefined();
   expect(getMuxNotSupportedReason('Conversion failed!')).toBeUndefined();
 });

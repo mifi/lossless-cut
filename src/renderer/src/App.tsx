@@ -64,7 +64,7 @@ import {
   mapRecommendedDefaultFormat,
   getFfCommandLine,
 } from './ffmpeg';
-import { shouldCopyStreamByDefault, getAudioStreams, getRealVideoStreams, isAudioDefinitelyNotSupported, willPlayerProperlyHandleVideo, doesPlayerSupportHevcPlayback, getSubtitleStreams, enableVideoTrack, enableAudioTrack, canHtml5PlayerPlayStreams, isMatroska, getCopiedStreams, getFormatUnsupportedStreams, isStreamThumbnail } from './util/streams';
+import { shouldCopyStreamByDefault, getAudioStreams, getRealVideoStreams, isAudioDefinitelyNotSupported, willPlayerProperlyHandleVideo, doesPlayerSupportHevcPlayback, getSubtitleStreams, enableVideoTrack, enableAudioTrack, canHtml5PlayerPlayStreams, isMatroska, getCopiedStreams, getFormatUnsupportedStreams, getSmartCutStreams } from './util/streams';
 import { needsHvc1Tag } from './util/metadata';
 import { exportEdlFile, readEdlFile, loadLlcProject, askForEdlImport } from './edlStore';
 import { getMuxNotSupportedReason } from './util/ffmpegErrors';
@@ -1792,8 +1792,8 @@ function App() {
   const hvc1NeededStreams = useMemo(() => copyFileStreams.flatMap(({ path, streamIds }) => (allFilesMeta[path]?.streams ?? []).filter((stream) => streamIds.includes(stream.index) && needsHvc1Tag({ stream, outFormat: fileFormat, customTag: paramsByFile.get(path)?.paramsByStream.get(stream.index)?.tag }))), [allFilesMeta, copyFileStreams, fileFormat, paramsByFile]);
 
   const formatUnsupportedStreams = useMemo(() => getFormatUnsupportedStreams({
-    // smart cut and lossy mode only export the main file's streams, without cover art (see cutMultiple)
-    streams: isEncoding ? mainCopiedStreams.filter((stream) => !isStreamThumbnail(stream)) : getCopiedStreams({ allFilesMeta, copyFileStreams }).filter((stream) => stream != null),
+    // smart cut and lossy mode only export the main file's streams (see cutMultiple)
+    streams: isEncoding ? getSmartCutStreams(mainCopiedStreams, getRealVideoStreams(mainCopiedStreams)[0]?.index) : getCopiedStreams({ allFilesMeta, copyFileStreams }).filter((stream) => stream != null),
     outFormat: fileFormat,
     lossyMode,
   }), [allFilesMeta, copyFileStreams, fileFormat, isEncoding, mainCopiedStreams]);
