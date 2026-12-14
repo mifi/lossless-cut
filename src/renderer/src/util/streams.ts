@@ -3,6 +3,7 @@ import type { FFprobeStream, FFprobeStreamDisposition } from '../../../common/ff
 import type { AvoidNegativeTs } from '../../../common/types';
 import type { AllFilesMeta, BsfAspectRatioParams, BsfCropParams, ChromiumHTMLAudioElement, ChromiumHTMLVideoElement, CopyfileStreams, FileParams, LiteFFprobeStream, StreamParams } from '../types';
 import type { FileStream } from '../ffmpeg';
+import type { LossyMode } from '../../../main';
 
 
 // Since ffmpeg 9, the CLI sets the frame size of encoders like FLAC from the first decoded frame (e.g. 1024 for AAC),
@@ -286,7 +287,7 @@ export function isStreamThumbnail(stream: Pick<FFprobeStream, 'codec_type' | 'di
 }
 
 /** Resolves every stream that is going to be copied to the output. Unknown streams resolve to `undefined`. */
-const getCopiedStreams = ({ allFilesMeta, copyFileStreams }: {
+export const getCopiedStreams = ({ allFilesMeta, copyFileStreams }: {
   allFilesMeta: AllFilesStreamMeta,
   copyFileStreams: CopyfileStreams,
 }) => copyFileStreams.flatMap(({ path, streamIds }) => streamIds.map((streamId) => getStreamById({ allFilesMeta, streamId, path })));
@@ -352,6 +353,26 @@ export function getKeyframeCutSeekCompensation({ formatName, streams, cutFrom }:
   const hasBFrames = streams.some((stream) => (stream.has_b_frames ?? 0) > 0);
   if (cutFrom <= 0 || !isMatroskaFormat || !hasBFrames) return 0;
   return 3 / 23 + 0.001;
+}
+
+// ffmpeg's WebM muxer refuses any other codec, see `mkv_init` in libavformat/matroskaenc.c
+const webmCodecs = new Set(['vp8', 'vp9', 'av1', 'vorbis', 'opus', 'webvtt']);
+const lossyModeCodecs = { libx264: 'h264', libx265: 'hevc', libsvtav1: 'av1' } satisfies Record<LossyMode['videoEncoder'], string>;
+
+/** The streams that the output format can't hold, so ffmpeg will fail to write the file. Only WebM is checked, because it only accepts a few codecs. */
+export function getFormatUnsupportedStreams<T extends Pick<FFprobeStream, 'codec_type' | 'codec_name'>>({ streams, outFormat, lossyMode }: {
+  streams: T[],
+  outFormat: string | undefined,
+  lossyMode: LossyMode | undefined,
+}) {
+  if (outFormat !== 'webm') return [];
+  return streams.filter((stream) => {
+    // we convert subtitles to WebVTT (see getPerStreamFlags), and the muxer skips attachments
+    if (stream.codec_type === 'subtitle' || stream.codec_type === 'attachment') return false;
+    // lossy mode encodes the video stream
+    const outCodec = lossyMode != null && stream.codec_type === 'video' ? lossyModeCodecs[lossyMode.videoEncoder] : stream.codec_name;
+    return !webmCodecs.has(outCodec);
+  });
 }
 
 export const getAudioStreams = <T extends Pick<FFprobeStream, 'codec_type'>>(streams: T[]) => streams.filter((stream) => stream.codec_type === 'audio');

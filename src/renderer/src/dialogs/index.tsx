@@ -163,10 +163,15 @@ export async function showDiskFull() {
   });
 }
 
-export async function showMuxNotSupported() {
-  await getSwal().Swal.fire({
+export async function showMuxNotSupported(reason: string | undefined) {
+  await getSwal().ReactSwal.fire({
     icon: 'error',
-    text: i18n.t('At least one codec is not supported by the selected output file format. Try another output format or try to disable one or more tracks.'),
+    html: (
+      <>
+        <p>{i18n.t('At least one codec is not supported by the selected output file format. Try another output format or try to disable one or more tracks.')}</p>
+        {reason != null && <p style={{ fontSize: '.8em', color: 'var(--gray-11)' }}>{reason}</p>}
+      </>
+    ),
   });
 }
 

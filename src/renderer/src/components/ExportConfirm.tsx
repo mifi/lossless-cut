@@ -133,6 +133,7 @@ function ExportConfirm({
   segmentsOrInverse,
   mainCopiedThumbnailStreams,
   hvc1NeededStreams,
+  formatUnsupportedStreams,
   needSmartCut,
   isEncoding,
   encBitrate,
@@ -163,6 +164,7 @@ function ExportConfirm({
   segmentsOrInverse: UseSegments['segmentsOrInverse'],
   mainCopiedThumbnailStreams: FFprobeStream[],
   hvc1NeededStreams: FFprobeStream[],
+  formatUnsupportedStreams: Pick<FFprobeStream, 'index'>[],
   needSmartCut: boolean,
   isEncoding: boolean,
   encBitrate: number | undefined,
@@ -239,6 +241,10 @@ function ExportConfirm({
       generic.push({ warning: true, text: t('Track {{trackNumbers}} is HEVC without the "{{tag}}" codec tag, so it may not play on Apple devices (QuickTime, Safari, iOS). You can set the tag in the track editor.', { trackNumbers: hvc1NeededStreams.map((s) => s.index + 1).join(', '), tag: 'hvc1' }) });
     }
 
+    if (formatUnsupportedStreams.length > 0) {
+      generic.push({ warning: true, text: t('Track {{trackNumbers}} cannot be stored in the {{format}} format without re-encoding, so the export will probably fail. {{format}} only supports VP8, VP9 or AV1 video, Vorbis or Opus audio and WebVTT subtitles. Choose another output format (e.g. MKV) or disable the track.', { trackNumbers: formatUnsupportedStreams.map((s) => s.index + 1).join(', '), format: 'WebM' }) });
+    }
+
     if (areWeCutting) {
       // https://github.com/mifi/lossless-cut/issues/1809
       if (outFormat === 'flac') {
@@ -257,7 +263,7 @@ function ExportConfirm({
       specific,
       totalNum: generic.filter((n) => n.warning).length + Object.values(specific).filter((n) => n?.warning).length,
     };
-  }, [effectiveExportMode, areWeCuttingProblematicStreams, mainCopiedThumbnailStreams, isMov, isIpod, movFastStart, t, preserveMovData, areWeCutting, needSmartCut, isEncoding, keyframeCut, enableOverwriteOutput, simpleMode, willMerge, avoidNegativeTs, outFormat, outputPlaybackRate, keyframesEnabled, haveSegmentWithProblematicKeyframe, hvc1NeededStreams]);
+  }, [effectiveExportMode, areWeCuttingProblematicStreams, mainCopiedThumbnailStreams, isMov, isIpod, movFastStart, t, preserveMovData, areWeCutting, needSmartCut, isEncoding, keyframeCut, enableOverwriteOutput, simpleMode, willMerge, avoidNegativeTs, outFormat, outputPlaybackRate, keyframesEnabled, haveSegmentWithProblematicKeyframe, hvc1NeededStreams, formatUnsupportedStreams]);
 
   const exportModeDescription = useMemo(() => ({
     segments_to_chapters: t('Don\'t cut the file, but instead export an unmodified original which has chapters generated from segments'),
