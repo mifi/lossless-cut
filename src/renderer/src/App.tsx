@@ -66,7 +66,7 @@ import {
 } from './ffmpeg';
 import { shouldCopyStreamByDefault, getAudioStreams, getRealVideoStreams, isAudioDefinitelyNotSupported, willPlayerProperlyHandleVideo, doesPlayerSupportHevcPlayback, getSubtitleStreams, enableVideoTrack, enableAudioTrack, canHtml5PlayerPlayStreams, isMatroska } from './util/streams';
 import { needsHvc1Tag } from './util/metadata';
-import { exportEdlFile, readEdlFile, loadLlcProject, askForEdlImport } from './edlStore';
+import { exportEdlFile, readEdlFile, loadLlcProject, askForEdlImport, isLlcProjectPath } from './edlStore';
 import { formatYouTube, getFrameCountRaw, formatTsvHuman } from './edlFormats';
 import {
   getOutPath, getOutDir,
@@ -1586,7 +1586,7 @@ function App() {
 
     // Detect projects here so batch entries and single-file drops use the same
     // path: open the referenced media and load this project's saved segments.
-    if (path.toLowerCase().endsWith('.llc')) {
+    if (isLlcProjectPath(path)) {
       console.log('Loading LLC project', path);
       const { mediaFileName } = await loadLlcProject(path);
 
@@ -1891,7 +1891,7 @@ function App() {
         }
 
         const filePathLowerCase = firstNewFilePath.toLowerCase();
-        const isLlcProject = filePathLowerCase.endsWith('.llc');
+        const isLlcProject = isLlcProjectPath(firstNewFilePath);
 
         // Need to ask the user what to do if more than one option
         const inputOptions: { open?: string, project?: string, tracks?: string, subtitles?: string, addToBatch?: string, mergeWithCurrentFile?: string } = {};

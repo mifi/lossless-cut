@@ -95,6 +95,8 @@ export async function saveLlcProject({ savePath, mediaFilePath, cutSegments }: {
   await writeFile(savePath, JSON5.stringify(projectData, null, 2));
 }
 
+export const isLlcProjectPath = (path: string) => path.toLowerCase().endsWith('.llc');
+
 export async function loadLlcProject(path: string) {
   const json = JSON5.parse(await readFile(path, 'utf8'));
 
