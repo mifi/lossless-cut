@@ -1,8 +1,8 @@
 import { test, expect } from 'vitest';
 
-import { getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
+import { enableAudioTrack, enableVideoTrack, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
 import type { FFprobeStreamDisposition } from '../../../common/ffprobe';
-import type { LiteFFprobeStream } from '../types';
+import type { ChromiumHTMLVideoElement, LiteFFprobeStream } from '../types';
 
 
 const makeDisposition = (override?: Partial<FFprobeStreamDisposition>): FFprobeStreamDisposition => ({
@@ -266,4 +266,32 @@ test('hasFileEdits', () => {
   expect(hasFileEdits({ metadata: {}, paramsByStream: new Map(), offset: 0 })).toBe(false);
   expect(hasFileEdits({ metadata: {}, paramsByStream: new Map(), offset: 1.5 })).toBe(true);
   expect(hasFileEdits({ metadata: { title: 'a' }, paramsByStream: new Map() })).toBe(true);
+});
+
+// html5 track ids are 1-indexed (ffmpeg stream index + 1)
+const makeVideoElement = () => ({
+  videoTracks: [{ id: '1', selected: true }, { id: '2', selected: false }],
+  audioTracks: [{ id: '3', enabled: true }, { id: '4', enabled: false }],
+}) as unknown as ChromiumHTMLVideoElement & { videoTracks: { id: string, selected: boolean }[], audioTracks: { id: string, enabled: boolean }[] };
+
+test('enableVideoTrack', () => {
+  const video = makeVideoElement();
+  enableVideoTrack(video, 1);
+  expect(video.videoTracks.map((t) => t.selected)).toStrictEqual([false, true]);
+  // no native track for this stream (FFmpeg-assisted playback): leave native tracks alone
+  enableVideoTrack(video, 5);
+  expect(video.videoTracks.map((t) => t.selected)).toStrictEqual([false, true]);
+  enableVideoTrack(video, undefined);
+  expect(video.videoTracks.map((t) => t.selected)).toStrictEqual([true, false]);
+});
+
+test('enableAudioTrack', () => {
+  const video = makeVideoElement();
+  enableAudioTrack(video, 3);
+  expect(video.audioTracks.map((t) => t.enabled)).toStrictEqual([false, true]);
+  // no native track for this stream (FFmpeg-assisted playback): leave native tracks alone
+  enableAudioTrack(video, 5);
+  expect(video.audioTracks.map((t) => t.enabled)).toStrictEqual([false, true]);
+  enableAudioTrack(video, undefined);
+  expect(video.audioTracks.map((t) => t.enabled)).toStrictEqual([true, false]);
 });

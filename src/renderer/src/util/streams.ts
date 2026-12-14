@@ -394,7 +394,7 @@ function resetAudioTrack(video: ChromiumHTMLVideoElement) {
 // https://github.com/mifi/lossless-cut/issues/256
 export function enableVideoTrack(video: ChromiumHTMLVideoElement, index: number | undefined) {
   // Same as in enableAudioTrack: if the native player has no track for this stream, FFmpeg-assisted playback is used.
-  // Deselecting all native video tracks would then make Chromium end playback if no audio track is enabled.
+  // Deselecting all native video tracks would then make Chromium end playback if no audio track is enabled (observed in Chromium).
   if (index != null && getVideoTrackForStreamIndex(video, index) == null) return;
 
   if (index == null) {
