@@ -45,18 +45,18 @@ jobs:
         # Windows fix. See https://github.com/actions/checkout/issues/226
       - run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 22
           cache: 'yarn'
 
       # This global ffmpeg is used for screenshots (see below)
       # macOS: setup-ffmpeg scrapes osxexperts.net for ARM64 builds, which is unreliable
-      - uses: AnimMouse/setup-ffmpeg@v1
+      - uses: AnimMouse/setup-ffmpeg@v1.2.5
         if: runner.os != 'macOS' && (runner.os != 'Windows' || runner.arch != 'ARM64') && env.is_tag == 'false'
 
       - run: brew install ffmpeg
@@ -69,7 +69,7 @@ jobs:
       - run: yarn install --immutable --network-timeout 1000000
 
       - name: (Linux) Install and login to Snapcraft
-        uses: samuelmeuli/action-snapcraft@v2
+        uses: samuelmeuli/action-snapcraft@v2.1.1
         if: runner.os == 'Linux'
       
       - name: Save provisioning profile
@@ -171,7 +171,7 @@ jobs:
 
       # https://stackoverflow.com/questions/74774114/using-docker-buildx-github-action-cache-without-official-actions/77225313#77225313
       - name: Expose actions cache variables
-        uses: actions/github-script@v6
+        uses: actions/github-script@v6.4.1
         with:
           script: |
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env['ACTIONS_RUNTIME_TOKEN'])
@@ -224,10 +224,10 @@ jobs:
       # the releases API lists draft releases only to a token with push access
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 22
       - run: node script/checkReleaseAssets.ts "$GITHUB_REF_NAME"
