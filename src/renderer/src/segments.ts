@@ -275,6 +275,13 @@ export function formatSegNum(segIndex: number, numSegments: number, minLength = 
   return `${segIndex + 1}`.padStart(Math.max(numDigits, minLength), '0');
 }
 
+// Frame numbers start from 1 for every segment, so if the file has more than one segment, we put the segment number before
+// the frame number (like `SEG_SUFFIX` when exporting), or frames extracted from different segments overwrite each other.
+// https://github.com/mifi/lossless-cut/issues/3216
+export const getExtractedFramesSegPrefix = ({ originalIndex, numSegments, minLength }: { originalIndex: number, numSegments: number, minLength?: number }) => (
+  numSegments > 1 ? `seg${formatSegNum(originalIndex, numSegments, minLength)}-` : ''
+);
+
 export const filterNonMarkers = <T extends { end?: number | undefined }>(segments: T[]) => segments.flatMap(({ end, ...rest }) => (end != null ? [{
   ...rest,
   end,
