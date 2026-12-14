@@ -1,13 +1,21 @@
 import { expect, test } from 'vitest';
 
-import { getReadIntervalsArgs, parseFfprobePackets } from './frames';
+import { getReadIntervalsArgs, parseFfprobePackets, parseStartTime } from './frames';
 
+
+test('parseStartTime', () => {
+  expect(parseStartTime('6.376778')).toBe(6.376778);
+  expect(parseStartTime('-0.021333')).toBe(-0.021333);
+  expect(parseStartTime('N/A')).toBe(0);
+  expect(parseStartTime(undefined)).toBe(0);
+});
 
 test('getReadIntervalsArgs', () => {
-  expect(getReadIntervalsArgs({ from: 3, to: 13 })).toStrictEqual(['-read_intervals', '+3.000000%+10.000000']);
-  expect(getReadIntervalsArgs({ from: 0, to: 0.5 })).toStrictEqual(['-read_intervals', '+0.000000%+0.500000']);
-  expect(getReadIntervalsArgs({ from: 3, to: undefined })).toStrictEqual([]);
-  expect(getReadIntervalsArgs({})).toStrictEqual([]);
+  // both start and end are absolute (end is not a duration, and not relative to the first packet read)
+  expect(getReadIntervalsArgs({ from: 5.9, to: 15.5, startTime: 0 })).toStrictEqual(['-read_intervals', '5.900000%15.500000']);
+  expect(getReadIntervalsArgs({ from: 3, to: 13, startTime: 6.376778 })).toStrictEqual(['-read_intervals', '9.376778%19.376778']);
+  expect(getReadIntervalsArgs({ from: 3, to: undefined, startTime: 0 })).toStrictEqual([]);
+  expect(getReadIntervalsArgs({ startTime: 1 })).toStrictEqual([]);
 });
 
 test('parseFfprobePackets', () => {
@@ -19,17 +27,13 @@ test('parseFfprobePackets', () => {
   ];
 
   // MPEG-TS with non-zero start time: times are relative to the file's start time
-  const frames = parseFfprobePackets({ packets, format: { start_time: '6.376778' } });
+  const frames = parseFfprobePackets({ packets, startTime: 6.376778 });
   expect(frames).toHaveLength(2);
   expect(frames[0]!.keyframe).toBe(true);
   expect(frames[0]!.time).toBeCloseTo(0.023222, 6);
   expect(frames[1]!.keyframe).toBe(false);
   expect(frames[1]!.time).toBeCloseTo(0.063222, 6);
 
-  // start time 0, or missing
-  expect(parseFfprobePackets({ packets, format: { start_time: '0.000000' } })[0]!.time).toBe(6.4);
-  expect(parseFfprobePackets({ packets, format: { start_time: 'N/A' } })[0]!.time).toBe(6.4);
-  expect(parseFfprobePackets({ packets })[0]!.time).toBe(6.4);
-
-  expect(parseFfprobePackets({})).toStrictEqual([]);
+  expect(parseFfprobePackets({ packets, startTime: 0 })[0]!.time).toBe(6.4);
+  expect(parseFfprobePackets({ startTime: 0 })).toStrictEqual([]);
 });
