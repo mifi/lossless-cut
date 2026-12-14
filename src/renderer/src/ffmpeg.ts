@@ -8,6 +8,7 @@ import invariant from 'tiny-invariant';
 import z from 'zod';
 
 import { pcmAudioCodecs, isMov } from './util/streams';
+import { getReadIntervalsArgs, parseFfprobePackets, parseStartTime } from './util/frames';
 import { decodeText, isExecaError, safeCreateBlob } from './util';
 import { isDurationValid } from './segments';
 import type { FFprobeChapter, FFprobeFormat, FFprobeProbeResult, FFprobeStream } from '../../common/ffprobe';
@@ -64,22 +65,32 @@ export interface Frame {
   keyframe: boolean
 }
 
+// readFrames is called often (e.g. when seeking), so we cache the start time per file
+const formatStartTimeCache = new Map<string, Promise<number>>();
+
+async function getFormatStartTime(filePath: string) {
+  let promise = formatStartTimeCache.get(filePath);
+  if (promise == null) {
+    promise = (async () => {
+      const { stdout } = await runFfprobe(['-v', 'error', '-show_entries', 'format=start_time', '-of', 'json', filePath], { logCli: false });
+      return parseStartTime(JSON.parse(decodeText(stdout)).format?.start_time);
+    })();
+    formatStartTimeCache.set(filePath, promise);
+    promise.catch(() => formatStartTimeCache.delete(filePath));
+  }
+  return promise;
+}
+
 export async function readFrames({ filePath, from, to, streamIndex }: {
   filePath: string,
   from?: number | undefined,
   to?: number | undefined,
   streamIndex: number,
 }) {
-  const intervalsArgs = from != null && to != null ? ['-read_intervals', `${from}%${to}`] : [];
-  const { stdout } = await runFfprobe(['-v', 'error', ...intervalsArgs, '-show_packets', '-select_streams', String(streamIndex), '-show_entries', 'packet=pts_time,flags', '-of', 'json', filePath], { logCli: false });
+  const startTime = await getFormatStartTime(filePath);
+  const { stdout } = await runFfprobe(['-v', 'error', ...getReadIntervalsArgs({ from, to, startTime }), '-show_packets', '-select_streams', String(streamIndex), '-show_entries', 'packet=pts_time,flags', '-of', 'json', filePath], { logCli: false });
   const createdAt = new Date();
-  const packetsFiltered: Frame[] = (JSON.parse(decodeText(stdout)).packets as { flags: string, pts_time: string }[])
-    .map((p) => ({
-      keyframe: p.flags.startsWith('K'),
-      time: parseFloat(p.pts_time),
-      createdAt,
-    }))
-    .filter((p) => !Number.isNaN(p.time));
+  const packetsFiltered: Frame[] = parseFfprobePackets({ packets: JSON.parse(decodeText(stdout)).packets, startTime }).map((p) => ({ ...p, createdAt }));
 
   return sortBy(packetsFiltered, 'time');
 }
