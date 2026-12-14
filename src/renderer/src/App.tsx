@@ -149,6 +149,8 @@ function App() {
   const [progress, setProgress] = useState<number>();
   const [startTimeOffset, setStartTimeOffset] = useState(0);
   const [filePath, setFilePath] = useState<string>();
+  // the .llc project that the media was opened from, if any
+  const [openedProjectPath, setOpenedProjectPath] = useState<string>();
   const [fileDuration, setFileDuration] = useState<number>();
   const [externalFilesMeta, setExternalFilesMeta] = useState<FilesMeta>({});
   const [paramsByFile, setParamsByFile] = useState<ParamsByFile>(new Map());
@@ -682,6 +684,7 @@ function App() {
     setProgress(undefined);
     setStartTimeOffset(0);
     setFilePath(undefined);
+    setOpenedProjectPath(undefined);
     setExternalFilesMeta({});
     setParamsByFile(new Map());
     setDetectedFps(undefined);
@@ -1559,6 +1562,7 @@ function App() {
       // If not, onVideoError might be triggered before setWorking() has been cleared.
       // https://github.com/mifi/lossless-cut/issues/515
       setFilePath(fp);
+      setOpenedProjectPath(projectPath);
     } catch (err) {
       if (err instanceof DirectoryAccessDeclinedError) return;
       resetState();
@@ -1618,8 +1622,11 @@ function App() {
   }, [ensureAccessToSourceDir, loadMedia]);
 
   // todo merge with userOpenFiles?
+  // the batch list can have both media files and .llc projects
+  const openedBatchPath = openedProjectPath ?? filePath;
+
   const batchOpenSingleFile = useCallback(async (path: string) => {
-    if (workingRef.current || (filePath === path)) return;
+    if (workingRef.current || (openedBatchPath === path)) return;
     setWorking({ text: i18n.t('Loading file') });
     try {
       await withErrorHandling(async () => {
@@ -1628,7 +1635,7 @@ function App() {
     } finally {
       setWorking(undefined);
     }
-  }, [workingRef, filePath, setWorking, withErrorHandling, userOpenSingleFile]);
+  }, [workingRef, openedBatchPath, setWorking, withErrorHandling, userOpenSingleFile]);
 
   const batchFileJump = useCallback((direction: number, alsoOpen: boolean) => {
     if (batchFiles.length === 0) return;
@@ -2555,7 +2562,7 @@ function App() {
                     {showLeftBar && (
                       <BatchFilesList
                         selectedBatchFiles={selectedBatchFiles}
-                        filePath={filePath}
+                        filePath={openedBatchPath}
                         width={leftBarWidth}
                         batchFiles={batchFiles}
                         setBatchFiles={setBatchFiles}
