@@ -17,7 +17,7 @@ Get LosslessCut from the [Mac App Store, Microsoft Store or Snap Store](https://
   - Also note that start times will not be accurate, see [Export starts a few seconds before my cut point](troubleshooting.md#export-starts-a-few-seconds-before-my-cut-point).
 - *(optional)* <kbd>+</kbd> to add another segment at the current cursor time. Then select the segment end time with <kbd>O</kbd>.
 - *(optional)* If you want to merge all the selected segments into one file after cutting, change the `Export mode` from `Separate files` to `Merge cuts`.
-- *(optional)* If you want to export to a certain output folder, press the `Working dir unset` button (defaults to same folder as source file).
+- *(optional)* If you want to export to a certain output folder, press the `Working dir unset` button. Choose `Choose directory...` to pick a folder, or `Same directory as input file` to switch back. The button shows `Working dir unset` when it is using the same folder as the source file.
 - *(optional)* If you want to change orientation, press the **rotation** button.
 - *(optional)* By default, most audio, video and subtitle tracks from the input file will be cut and exported. Press the `Tracks` button to customise and/or add new tracks from other files.
 - *(optional)* Select a new output format (remux).

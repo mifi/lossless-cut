@@ -6,17 +6,20 @@ import Markdown from 'react-markdown';
 
 import * as Dialog from './Dialog';
 import useUserSettings from '../hooks/useUserSettings';
-import { appVersion, isMasBuild } from '../util';
+import { appVersion, isMac, isMasBuild, isWindows, isWindowsStoreBuild } from '../util';
 import versionsJson from '../versions.json';
 import Button from './Button';
 
 import styles from './WhatsNew.module.css';
 import { compareReleasesUrl, getReleaseUrl } from '../../../common/constants';
 import mainApi from '../mainApi';
+import { filterHighlightsForPlatform } from '../whatsNew';
 
 
 // see also generateVersions.ts
 const versions: { version: string, highlightsMd?: string | undefined }[] = versionsJson;
+
+const platform = { os: isWindows ? 'windows' : (isMac ? 'macos' : 'linux'), windowsStore: isWindowsStoreBuild, mas: isMasBuild } as const;
 
 export default function WhatsNew() {
   const { t } = useTranslation();
@@ -30,9 +33,16 @@ export default function WhatsNew() {
 
   const matchingVersions = useMemo(() => versions
     .filter(({ version }) => semver.gt(version, initialLastAppVersion) && semver.lte(version, appVersion))
+    .flatMap(({ version, highlightsMd }): typeof versions => {
+      if (highlightsMd == null) return [{ version }];
+      const filtered = filterHighlightsForPlatform(highlightsMd, platform);
+      // skip versions whose highlights are all for other platforms (e.g. a store-only hotfix)
+      return filtered != null ? [{ version, highlightsMd: filtered }] : [];
+    })
     .toSorted(({ version: a }, { version: b }) => semver.compare(b, a)), [initialLastAppVersion]);
 
-  if (initialLastAppVersion === appVersion) return null;
+  // also when all new versions were for other platforms
+  if (initialLastAppVersion === appVersion || matchingVersions.length === 0) return null;
 
   return (
     <Dialog.Root defaultOpen>

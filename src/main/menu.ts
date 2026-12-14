@@ -6,6 +6,7 @@ import { t } from 'i18next';
 import { homepageUrl, getReleaseUrl, licensesUrl, thanksUrl, usageUrl, faqUrl, troubleshootingUrl, featureRequestUrl, githubUrl } from '../common/constants.js';
 import { logFilePath } from './logger.js';
 import { getConfigPath } from './configStore.js';
+import devirtualizePath from './devirtualizePath.js';
 
 
 // menu-safe i18n.t:
@@ -387,6 +388,8 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
         { role: 'togglefullscreen', label: esc(t('Toggle Full Screen')) },
         { role: 'resetZoom', label: esc(t('Reset font size')) },
         { role: 'zoomIn', label: esc(t('Increase font size')) },
+        // zoomIn's accelerator is CommandOrControl+Plus, which on many layouts needs Shift (Ctrl+Shift+=), so also accept Ctrl+= like browsers do https://github.com/mifi/lossless-cut/issues/3200
+        { role: 'zoomIn', accelerator: 'CommandOrControl+=', visible: false },
         { role: 'zoomOut', label: esc(t('Decrease font size')) },
       ],
     },
@@ -485,11 +488,11 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
         { type: 'separator' },
         {
           label: esc(t('Configuration file')),
-          click() { electron.shell.showItemInFolder(getConfigPath()); },
+          click() { electron.shell.showItemInFolder(devirtualizePath(getConfigPath())); },
         },
         {
           label: esc(t('Log file')),
-          click() { electron.shell.openPath(logFilePath); },
+          click() { electron.shell.openPath(devirtualizePath(logFilePath)); },
         },
         { type: 'separator' },
         {
