@@ -60,8 +60,8 @@ async function startPlayback({ path, slaveVideo, masterVideo, videoStreamIndex, 
   // call this on every sync tick, so that the slave always follows the master's current playback rate
   const setPlaybackRate = (factor: number) => {
     rateFactor = factor;
-    const maxAllowedPlaybackRate = 16; // or else we get an error in Chromium
-    const newAdjustedRate = Math.min(maxAllowedPlaybackRate, factor * masterVideo.playbackRate);
+    // outside of this range we get an error, or muted audio, in Chromium
+    const newAdjustedRate = Math.max(0.0625, Math.min(16, factor * masterVideo.playbackRate));
     // eslint-disable-next-line no-param-reassign
     if (slaveVideo.playbackRate !== newAdjustedRate) slaveVideo.playbackRate = newAdjustedRate;
   };
@@ -275,7 +275,7 @@ async function startPlayback({ path, slaveVideo, masterVideo, videoStreamIndex, 
           slaveVideo.currentTime = masterVideo.currentTime;
           setStandardPlaybackRate();
         } else {
-          const newRateFactor = getPreviewRateFactor(playbackDiff, rateFactor);
+          const newRateFactor = getPreviewRateFactor(playbackDiff, rateFactor, masterVideo.playbackRate);
           if (newRateFactor !== rateFactor) console.log(`Playback ${playbackDiff > 0 ? 'behind' : 'ahead'} master player time by ${playbackDiff}s, setting playback rate factor ${newRateFactor}`);
           setPlaybackRate(newRateFactor);
         }
