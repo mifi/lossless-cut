@@ -13,7 +13,8 @@ import isDev from './isDev';
 import { basename } from './util/path';
 import writeFileAtomic from './util/writeFileAtomic';
 
-const { readFile, writeFile, rename, unlink } = window.require('node:fs/promises');
+const fsPromises = window.require('node:fs/promises');
+const { readFile, writeFile } = fsPromises;
 const cueParser = window.require('cue-parser');
 
 const { dialog } = window.require('@electron/remote');
@@ -94,7 +95,7 @@ export async function saveLlcProject({ savePath, mediaFilePath, cutSegments }: {
     cutSegments: mapSaveableSegments(cutSegments),
   };
   // atomic, so that the project file is never left corrupt (it is autosaved often)
-  await writeFileAtomic({ writeFile, unlink, rename: async (from, to) => fsOperationWithRetry(async () => rename(from, to)) }, savePath, JSON5.stringify(projectData, null, 2));
+  await writeFileAtomic({ ...fsPromises, rename: async (from, to) => fsOperationWithRetry(async () => fsPromises.rename(from, to)) }, savePath, JSON5.stringify(projectData, null, 2));
 }
 
 export async function loadLlcProject(path: string) {

@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import writeFileAtomic from './writeFileAtomic';
@@ -43,4 +43,29 @@ it('never leaves mixed content when writes overlap', async () => {
     expect([long, short]).toContain(await fs.readFile(path, 'utf8'));
   }
   await expect(fs.readdir(dir)).resolves.toStrictEqual(['file-proj.llc']);
+});
+
+it('replaces the target of a symlink, keeping the link', async () => {
+  const targetPath = join(dir, 'target.llc');
+  await fs.writeFile(targetPath, 'original');
+  await fs.symlink(targetPath, path);
+  await writeFileAtomic(fs, path, 'new');
+  await expect(fs.lstat(path).then((stat) => stat.isSymbolicLink())).resolves.toBe(true);
+  await expect(fs.readFile(targetPath, 'utf8')).resolves.toBe('new');
+  await expect(fs.readdir(dir).then((names) => names.toSorted((a, b) => a.localeCompare(b)))).resolves.toStrictEqual(['file-proj.llc', 'target.llc']);
+});
+
+it.skipIf(process.platform === 'win32')('keeps the permissions of the existing file', async () => {
+  await fs.writeFile(path, 'original');
+  await fs.chmod(path, 0o600);
+  await writeFileAtomic(fs, path, 'new');
+  await expect(fs.stat(path).then((stat) => stat.mode % 0o1000)).resolves.toBe(0o600);
+});
+
+it('uses a hidden temp file in the same directory', async () => {
+  const writtenPaths: string[] = [];
+  await writeFileAtomic({ ...fs, writeFile: async (p, data) => { writtenPaths.push(p as string); return fs.writeFile(p, data); } }, path, 'data');
+  expect(writtenPaths).toHaveLength(1);
+  expect(dirname(writtenPaths[0]!)).toBe(dir);
+  expect(basename(writtenPaths[0]!)).toMatch(/^\.file-proj\.llc\.[\w-]{8}\.tmp$/);
 });

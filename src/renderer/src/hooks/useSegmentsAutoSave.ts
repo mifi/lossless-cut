@@ -65,8 +65,8 @@ export default ({ autoSaveProjectFile, storeProjectInWorkingDir, filePath, custo
   }, [autoSaveProjectFile]);
 
   const save = useCallback((saveOperation: typeof debouncedSaveOperation) => {
-    // saveNow never rejects (it catches errors), so the queue keeps going after a failed save
-    saveQueue.current = saveQueue.current.then(async () => saveNow(saveOperation));
+    // never let the chain reject, or else all later saves would be skipped
+    saveQueue.current = saveQueue.current.then(async () => saveNow(saveOperation)).catch((err: unknown) => console.error('Project file save failed', err));
   }, [saveNow]);
 
   useEffect(() => {

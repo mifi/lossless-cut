@@ -217,7 +217,9 @@ function useSegments({ filePath, workingRef, setWorking, setProgress, videoStrea
 
   const deleteCurrentCutSeg = useCallback(() => {
     if (currentCutSeg == null) return;
-    safeSetCutSegments((existing) => existing.filter((s) => s !== currentCutSeg));
+    // by id, not by object identity, because safeSetCutSegments creates new segment objects on every change (e.g. if a segment was edited while we were awaiting)
+    const { segId } = currentCutSeg;
+    safeSetCutSegments((existing) => existing.filter((s) => s.segId !== segId));
   }, [currentCutSeg, safeSetCutSegments]);
 
   const currentCutSegOrWholeTimeline = useMemo(() => {
