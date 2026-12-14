@@ -49,6 +49,7 @@ LosslessCut --settings-json '{customFfPath:"/path/to/folder/containing/ffmpeg_an
 - `--http-api` Start the [HTTP server with an API](api.md) to control LosslessCut, optionally specifying a port (default `8080`).
 - `--keyboard-action` Run a keyboard action (see below.)
 - `--config-dir` Path to a directory where the `config.json` file will be stored and loaded from. Note: don't include `config.json` in the path (only the directory containing it).
+- `--lossy-mode` Re-encode the video of every exported segment instead of cutting losslessly (experimental 🧪, see [#372](https://github.com/mifi/lossless-cut/issues/372)). Takes JSON or JSON5, where `videoEncoder` is one of `libx264`, `libx265` or `libsvtav1`. Other tracks are copied as usual. Example: `LosslessCut --lossy-mode '{videoEncoder:"libx264"}'`
 
 ## Controlling a running instance (experimental) 🧪
 
