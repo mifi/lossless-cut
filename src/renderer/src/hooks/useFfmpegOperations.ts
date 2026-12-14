@@ -5,7 +5,7 @@ import invariant from 'tiny-invariant';
 import i18n from 'i18next';
 
 import { getSuffixedOutPath, transferTimestamps, getOutFileExtension, getOutDir, getHtml5ifiedPath, unlinkWithRetry, getFrameDuration, isMac, html5ifiedPrefix, html5dummySuffix, assertFileExists, decodeText, isExecaError, getStdioString, isMuxNotSupported, isAbortedError } from '../util';
-import { isCuttingStart, isCuttingEnd, runFfmpegWithProgress, getFfCommandLine, getDuration, createChaptersFromSegments, readFileFfprobeMeta, getExperimentalArgs, getVideoTimescaleArgs, logStdoutStderr, runFfmpegConcat, RefuseOverwriteError, runFfmpeg } from '../ffmpeg';
+import { isCuttingStart, isCuttingEnd, runFfmpegWithProgress, getFfCommandLine, getDuration, createChaptersFromSegments, readFileFfprobeMeta, getExperimentalArgs, getVideoTimescaleArgs, logStdoutStderr, runFfmpegConcat, RefuseOverwriteError, runFfmpeg, findKeyframeNearTime } from '../ffmpeg';
 import { flacEncodeArgs, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, isCropActive, isAspectRatioActive, getSmartCutStreams, getRealVideoStreams } from '../util/streams';
 import { getMuxNotSupportedReason } from '../util/ffmpegErrors';
 import { needsSmartCut, getCodecParams } from '../smartcut';
@@ -613,14 +613,18 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
       getVideoArgs,
     });
 
+    // Some demuxers (e.g. MPEG-TS) don't seek to the keyframe *before* the `-ss` time, so decoding would only start at the next keyframe,
+    // and we would lose the frames that we want to encode. So we seek the input to the keyframe before `cutFrom`, then trim with an output `-ss`
+    const seekFrom = await findKeyframeNearTime({ filePath, streamIndex: videoStreamIndex, time: cutFrom, mode: 'before' }) ?? cutFrom;
+
     const ffmpegArgs = [
       '-hide_banner',
       // No progress if we set loglevel warning :(
       // '-loglevel', 'warning',
 
-      '-ss', formatFfmpegNumber(cutFrom), // if we don't -ss before -i, seeking will be slow for long files, see https://github.com/mifi/lossless-cut/issues/126#issuecomment-1135451043
+      '-ss', formatFfmpegNumber(seekFrom), // if we don't -ss before -i, seeking will be slow for long files, see https://github.com/mifi/lossless-cut/issues/126#issuecomment-1135451043
       '-i', filePath,
-      '-ss', '0', // If we don't do this, the output seems to start with an empty black after merging with the encoded part
+      '-ss', formatFfmpegNumber(cutFrom - seekFrom), // Also needed (even if 0), else the output seems to start with an empty black after merging with the encoded part
       '-t', formatFfmpegNumber(cutTo - cutFrom),
 
       ...mapStreamsArgs,
@@ -744,9 +748,13 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
         return cutEncodeWholePart();
       }
 
-      const { losslessCutFrom, segmentNeedsSmartCut } = await needsSmartCut({ path: filePath, desiredCutFrom, videoStream });
+      // Nothing to smart cut when the segment starts at the beginning of the file.
+      // Else, if the video stream starts later than the file, the encoded part would have no video stream #2494
+      const { losslessCutFrom, segmentNeedsSmartCut } = isCuttingStart(desiredCutFrom)
+        ? await needsSmartCut({ path: filePath, desiredCutFrom, videoStream })
+        : { losslessCutFrom: desiredCutFrom, segmentNeedsSmartCut: false };
       if (segmentNeedsSmartCut && !detectedFps) throw new UserFacingError(i18n.t('Smart cut is not possible when FPS is unknown'));
-      console.log('Smart cut on video stream', videoStream.index);
+      if (segmentNeedsSmartCut) console.log('Smart cut on video stream', videoStream.index);
 
       // If we are cutting within two keyframes, just encode the whole part and return that
       // See https://github.com/mifi/lossless-cut/pull/1267#issuecomment-1236381740
@@ -791,7 +799,15 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
         // need to re-read streams because indexes may have changed. Using main file as source of streams and metadata
         const { streams: streamsAfterCut } = await readFileFfprobeMeta(losslessPartOutPath);
 
-        await concatFiles({ paths: smartCutSegmentsToConcat, outDir: outputDir, outPath: finalOutPath, metadataFromPath: losslessPartOutPath, outFormat, includeAllStreams: true, streams: streamsAfterCut, ffmpegExperimental, preserveMovData, movFastStart, chapters, preserveMetadataOnMerge, videoTimebase, onProgress: onConcatProgress });
+        // ffmpeg omits a stream that got no packets, which can happen if the encoded part is very short (about one frame)
+        // or lies before the stream's first packet. Concat would then fail with "Stream map '' matches no streams" #2494 #3262
+        // In that case, skip the encoded part, so the segment starts at the next keyframe
+        const { streams: encodedPartStreams } = await readFileFfprobeMeta(smartCutEncodedPartOutPath);
+        const encodedPartHasAllStreams = encodedPartStreams.length === streamsAfterCut.length
+          && encodedPartStreams.every((stream, streamIndex) => stream.codec_type === streamsAfterCut[streamIndex]!.codec_type);
+        if (!encodedPartHasAllStreams) console.warn('Smart cut encoded part is missing streams, skipping it', { encodedPartStreams: encodedPartStreams.length, losslessPartStreams: streamsAfterCut.length });
+
+        await concatFiles({ paths: encodedPartHasAllStreams ? smartCutSegmentsToConcat : [losslessPartOutPath], outDir: outputDir, outPath: finalOutPath, metadataFromPath: losslessPartOutPath, outFormat, includeAllStreams: true, streams: streamsAfterCut, ffmpegExperimental, preserveMovData, movFastStart, chapters, preserveMetadataOnMerge, videoTimebase, onProgress: onConcatProgress });
         // concatFiles copied the timestamps of the lossless part (which starts at the next keyframe, not at the segment start)
         await transferSegmentTimestamps();
         return { path: finalOutPath, created: true };

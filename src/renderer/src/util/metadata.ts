@@ -35,7 +35,9 @@ const nonCopyableMetadataKeys = new Set<string>([...muxerWrittenMetadataKeys, ..
 const isDefaultHandlerName = (value: string) => /handler|core media|iso media|dji\./i.test(value);
 
 const isCopyableMetadata = (key: string, value: string) => {
-  const baseKey = key.toLowerCase().split('-', 1)[0]!;
+  const [firstKey, descriptor] = key.toLowerCase().split('-', 2);
+  // Since ffmpeg 9.1, MP3 comment frames with a descriptor are named comment-<descriptor>-<language>, e.g. comment-iTunSMPB-eng
+  const baseKey = firstKey === 'comment' && descriptor ? descriptor : firstKey!;
   if (baseKey === 'handler_name') return !isDefaultHandlerName(value);
   return !nonCopyableMetadataKeys.has(baseKey) && !baseKey.startsWith('_statistics_');
 };

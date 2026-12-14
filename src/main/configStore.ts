@@ -233,9 +233,8 @@ async function tryCreateStore({ customStoragePath }: { customStoragePath: string
   throw new Error('Timed out while creating config store');
 }
 
-let customStoragePath: string | undefined;
-
-export const getConfigPath = () => customStoragePath ?? join(app.getPath('userData'), configFileName); // custom path, or default used by electron-store
+// the actual file path used by electron-store (it resolves a custom/relative `cwd` itself)
+export const getConfigPath = () => store.path;
 
 async function tryBackupConfigFile(oldConfigVersion: number, appVersion: string) {
   try {
@@ -249,7 +248,7 @@ async function tryBackupConfigFile(oldConfigVersion: number, appVersion: string)
 }
 
 export async function init({ customConfigDir }: { customConfigDir: string | undefined }) {
-  customStoragePath = customConfigDir ?? await lookForNeighbourConfigFile();
+  const customStoragePath = customConfigDir ?? await lookForNeighbourConfigFile();
   if (customStoragePath) logger.info('customStoragePath', customStoragePath);
 
   await tryCreateStore({ customStoragePath });

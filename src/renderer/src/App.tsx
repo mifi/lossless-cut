@@ -66,7 +66,7 @@ import {
 } from './ffmpeg';
 import { shouldCopyStreamByDefault, getAudioStreams, getRealVideoStreams, isAudioDefinitelyNotSupported, willPlayerProperlyHandleVideo, doesPlayerSupportHevcPlayback, getSubtitleStreams, enableVideoTrack, enableAudioTrack, canHtml5PlayerPlayStreams, isMatroska } from './util/streams';
 import { needsHvc1Tag } from './util/metadata';
-import { exportEdlFile, readEdlFile, loadLlcProject, askForEdlImport } from './edlStore';
+import { exportEdlFile, readEdlFile, loadLlcProject, askForEdlImport, isLlcProjectPath } from './edlStore';
 import { getMuxNotSupportedReason } from './util/ffmpegErrors';
 import { formatYouTube, getFrameCountRaw, formatTsvHuman } from './edlFormats';
 import {
@@ -94,7 +94,7 @@ import { askExtractFramesAsImages } from './dialogs/extractFrames';
 import type { CleanupChoicesType, OpenFileResponse } from './dialogs';
 import { askForOutDir, askForImportChapters, askForFileOpenAction, showDiskFull, showExportFailedDialog, showConcatFailedDialog, openYouTubeChaptersDialog, showRefuseToOverwrite, showOpenDialog, showMuxNotSupported, promptDownloadMediaUrl, showOutputNotWritable, deleteFiles, mustDisallowVob, toastError } from './dialogs';
 import { openSendReportDialog } from './reporting';
-import { sortSegments, convertSegmentsToChaptersWithGaps, hasAnySegmentOverlap, isDurationValid, getPlaybackAction, getSegmentTags, filterNonMarkers, isInitialSegment } from './segments';
+import { sortSegments, convertSegmentsToChaptersWithGaps, hasAnySegmentOverlap, isDurationValid, getPlaybackAction, getSegmentTags, filterNonMarkers, isInitialSegment, getExtractedFramesSegPrefix } from './segments';
 import type { GenerateMergedOutFileNamesParams, GeneratedOutFileNames } from './util/outputNameTemplate';
 import { generateCutFileNames as generateCutFileNamesRaw, generateCutMergedFileNames as generateCutMergedFileNamesRaw, generateMergedFileNames as generateMergedFileNamesRaw, defaultCutFileTemplate, defaultCutMergedFileTemplate, defaultMergedFileTemplate } from './util/outputNameTemplate';
 import { rightBarWidth, leftBarWidth, ffmpegExtractWindow, zoomMax } from './util/constants';
@@ -150,6 +150,10 @@ function App() {
   const [progress, setProgress] = useState<number>();
   const [startTimeOffset, setStartTimeOffset] = useState(0);
   const [filePath, setFilePath] = useState<string>();
+  // the .llc project that the media was opened from, if any
+  const [openedProjectPath, setOpenedProjectPath] = useState<string>();
+  // the batch list can have both media files and .llc projects
+  const openedBatchPath = openedProjectPath ?? filePath;
   const [fileDuration, setFileDuration] = useState<number>();
   const [externalFilesMeta, setExternalFilesMeta] = useState<FilesMeta>({});
   const [paramsByFile, setParamsByFile] = useState<ParamsByFile>(new Map());
@@ -683,6 +687,7 @@ function App() {
     setProgress(undefined);
     setStartTimeOffset(0);
     setFilePath(undefined);
+    setOpenedProjectPath(undefined);
     setExternalFilesMeta({});
     setParamsByFile(new Map());
     setDetectedFps(undefined);
@@ -1014,10 +1019,10 @@ function App() {
 
   const cleanupFiles = useCallback(async (cleanupChoices2: CleanupChoicesType) => {
     // Store paths before we reset state
-    const savedPaths = { previewFilePath, sourceFilePath: filePath, projectFilePath: projectFileSavePath };
+    const savedPaths = { previewFilePath, sourceFilePath: filePath, batchPath: openedBatchPath, projectFilePath: projectFileSavePath };
 
     if (cleanupChoices2.closeFile) {
-      batchListRemoveFile(savedPaths.sourceFilePath);
+      batchListRemoveFile(savedPaths.batchPath);
 
       // close the file
       resetState();
@@ -1036,7 +1041,7 @@ function App() {
 
       await deleteFiles({ paths: pathsToDelete, deleteIfTrashFails: cleanupChoices2.deleteIfTrashFails, signal: abortController.signal });
     }, i18n.t('Unable to delete file'));
-  }, [batchListRemoveFile, clearSegments, filePath, previewFilePath, projectFileSavePath, resetState, setWorking, withErrorHandling]);
+  }, [batchListRemoveFile, clearSegments, filePath, openedBatchPath, previewFilePath, projectFileSavePath, resetState, setWorking, withErrorHandling]);
 
   const askForCleanupChoices = useCallback(async () => {
     const trashResponse = await openCleanupFilesDialog(cleanupChoices);
@@ -1330,7 +1335,7 @@ function App() {
     }
   }, [captureFrameQuality, captureFrameToClipboard, filePath, getRelevantTime, hideAllNotifications, prefersReducedMotion, setWorking, simpleMode, t, withErrorHandling, workingRef]);
 
-  const extractSegmentsFramesAsImages = useCallback(async (segments: SegmentBase[]) => {
+  const extractSegmentsFramesAsImages = useCallback(async (segments: (SegmentBase & { originalIndex: number })[]) => {
     if (!filePath || detectedFps == null || workingRef.current || segments.length === 0) return;
     const segmentsNumFrames = segments.reduce((acc, { start, end }) => acc + (end == null ? 1 : (getFrameCount(end - start) ?? 0)), 0);
     // If all segments are markers, we shall export every marker as a file and therefore we don't have to ask user
@@ -1357,9 +1362,10 @@ function App() {
       };
 
       for (const [index, segment] of segments.entries()) {
-        const { start, end } = segment;
+        const { start, end, originalIndex } = segment;
         invariant(filePath != null);
-        lastOutPath = await captureFramesRange({ customOutDir, filePath, fps: detectedFps, fromTime: start, toTime: end, estimatedMaxNumFiles: captureFramesResponse.estimatedMaxNumFiles, captureFormat, quality: captureFrameQuality, filter: captureFramesResponse.filter, outputTimestamps: captureFrameFileNameFormat === 'timestamp', onProgress: (segmentProgress) => handleSegmentProgress(index, segmentProgress) });
+        const segPrefix = getExtractedFramesSegPrefix({ originalIndex, numSegments: cutSegments.length, minLength: outputFileNameMinZeroPadding });
+        lastOutPath = await captureFramesRange({ customOutDir, filePath, fps: detectedFps, fromTime: start, toTime: end, estimatedMaxNumFiles: captureFramesResponse.estimatedMaxNumFiles, captureFormat, quality: captureFrameQuality, filter: captureFramesResponse.filter, outputTimestamps: captureFrameFileNameFormat === 'timestamp', segPrefix, onProgress: (segmentProgress) => handleSegmentProgress(index, segmentProgress) });
       }
       if (!hideAllNotifications && lastOutPath != null) {
         showOsNotification(i18n.t('Frames have been extracted'));
@@ -1372,11 +1378,11 @@ function App() {
       setWorking(undefined);
       setProgress(undefined);
     }
-  }, [filePath, detectedFps, workingRef, getFrameCount, setWorking, hideAllNotifications, captureFramesRange, customOutDir, captureFormat, captureFrameQuality, captureFrameFileNameFormat, showOsNotification, openExportFinishedDialog, outputDir, handleError]);
+  }, [filePath, detectedFps, workingRef, getFrameCount, setWorking, cutSegments.length, outputFileNameMinZeroPadding, hideAllNotifications, captureFramesRange, customOutDir, captureFormat, captureFrameQuality, captureFrameFileNameFormat, showOsNotification, openExportFinishedDialog, outputDir, handleError]);
 
   const extractCurrentSegmentFramesAsImages = useCallback(() => {
-    if (currentCutSeg != null) extractSegmentsFramesAsImages([currentCutSeg]);
-  }, [currentCutSeg, extractSegmentsFramesAsImages]);
+    if (currentCutSeg != null) extractSegmentsFramesAsImages([{ ...currentCutSeg, originalIndex: currentSegIndexSafe }]);
+  }, [currentCutSeg, currentSegIndexSafe, extractSegmentsFramesAsImages]);
 
   const extractSelectedSegmentsFramesAsImages = useCallback(() => extractSegmentsFramesAsImages(selectedSegments), [extractSegmentsFramesAsImages, selectedSegments]);
 
@@ -1560,6 +1566,7 @@ function App() {
       // If not, onVideoError might be triggered before setWorking() has been cleared.
       // https://github.com/mifi/lossless-cut/issues/515
       setFilePath(fp);
+      setOpenedProjectPath(projectPath);
     } catch (err) {
       if (err instanceof DirectoryAccessDeclinedError) return;
       resetState();
@@ -1581,12 +1588,13 @@ function App() {
 
   const seekAccelerationRef = useRef(1);
 
-  const userOpenSingleFile = useCallback(async ({ path: pathIn, isLlcProject }: { path: string, isLlcProject?: boolean }) => {
+  const userOpenSingleFile = useCallback(async ({ path: pathIn }: { path: string }) => {
     let path = pathIn;
     let projectPath: string | undefined;
 
-    // Open .llc AND media referenced within
-    if (isLlcProject) {
+    // Detect projects here so batch entries and single-file drops use the same
+    // path: open the referenced media and load this project's saved segments.
+    if (isLlcProjectPath(path)) {
       console.log('Loading LLC project', path);
       const { mediaFileName } = await loadLlcProject(path);
 
@@ -1619,7 +1627,7 @@ function App() {
 
   // todo merge with userOpenFiles?
   const batchOpenSingleFile = useCallback(async (path: string) => {
-    if (workingRef.current || (filePath === path)) return;
+    if (workingRef.current || (openedBatchPath === path)) return;
     setWorking({ text: i18n.t('Loading file') });
     try {
       await withErrorHandling(async () => {
@@ -1628,7 +1636,7 @@ function App() {
     } finally {
       setWorking(undefined);
     }
-  }, [workingRef, filePath, setWorking, withErrorHandling, userOpenSingleFile]);
+  }, [workingRef, openedBatchPath, setWorking, withErrorHandling, userOpenSingleFile]);
 
   const batchFileJump = useCallback((direction: number, alsoOpen: boolean) => {
     if (batchFiles.length === 0) return;
@@ -1908,7 +1916,7 @@ function App() {
         }
 
         const filePathLowerCase = firstNewFilePath.toLowerCase();
-        const isLlcProject = filePathLowerCase.endsWith('.llc');
+        const isLlcProject = isLlcProjectPath(firstNewFilePath);
 
         // Need to ask the user what to do if more than one option
         const inputOptions: { open?: string, project?: string, tracks?: string, subtitles?: string, addToBatch?: string, mergeWithCurrentFile?: string } = {};
@@ -1935,7 +1943,7 @@ function App() {
         else if (newFilePaths.length === 1) openFileResponse = 'open';
 
         if (openFileResponse === 'open') {
-          await userOpenSingleFile({ path: firstNewFilePath, isLlcProject });
+          await userOpenSingleFile({ path: firstNewFilePath });
           return;
         }
         if (openFileResponse === 'project') {
@@ -2572,7 +2580,7 @@ function App() {
                     {showLeftBar && (
                       <BatchFilesList
                         selectedBatchFiles={selectedBatchFiles}
-                        filePath={filePath}
+                        filePath={openedBatchPath}
                         width={leftBarWidth}
                         batchFiles={batchFiles}
                         setBatchFiles={setBatchFiles}

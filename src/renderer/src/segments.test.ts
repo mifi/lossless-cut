@@ -1,6 +1,6 @@
 import { test, it, expect, describe } from 'vitest';
 
-import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, combineOverlappingSegments, invertSegments } from './segments';
+import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments } from './segments';
 
 it('converts segments to chapters with gaps', () => {
   expect(convertSegmentsToChaptersWithGaps([
@@ -114,6 +114,15 @@ test('formatSegNum', () => {
 
   expect(formatSegNum(0, 10, 2)).toBe('01');
   expect(formatSegNum(0, 10, 3)).toBe('001');
+});
+
+test('getExtractedFramesSegPrefix', () => {
+  // only one segment in the file: keep the old file names
+  expect(getExtractedFramesSegPrefix({ originalIndex: 0, numSegments: 1 })).toBe('');
+  // https://github.com/mifi/lossless-cut/issues/3216
+  expect(getExtractedFramesSegPrefix({ originalIndex: 0, numSegments: 2 })).toBe('seg1-');
+  expect(getExtractedFramesSegPrefix({ originalIndex: 1, numSegments: 12 })).toBe('seg02-');
+  expect(getExtractedFramesSegPrefix({ originalIndex: 1, numSegments: 2, minLength: 3 })).toBe('seg002-');
 });
 
 describe('invertSegments', () => {
