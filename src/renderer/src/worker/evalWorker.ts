@@ -46,44 +46,35 @@ const wl = {
   NaN: 1,
   undefined: 1,
 
+  // harmless utilities (no I/O) from `WorkerGlobalScope`, which templates and expressions may use
+  atob: 1,
+  btoa: 1,
+  crypto: 1,
+  structuredClone: 1,
+  performance: 1,
+
   // Chrome errors if you attempt to write over either of these properties, so put them in the whitelist
   // https://github.com/owl-factory/lantern/blob/addda28034d5d30a7ea720646aa56fefa8f05cf4/archive/src/nodes/sandbox/workers/sandboxed-code.worker.ts#L47
   TEMPORARY: 1,
   PERSISTENT: 1,
 };
 
-// eslint-disable-next-line prefer-arrow-callback, func-names
-Object.getOwnPropertyNames(myGlobal).forEach(function (prop) {
-  // eslint-disable-next-line no-prototype-builtins
-  if (!wl.hasOwnProperty(prop)) {
-    Object.defineProperty(myGlobal, prop, {
-      // eslint-disable-next-line func-names, object-shorthand
-      get: function () {
-        // eslint-disable-next-line no-throw-literal, @typescript-eslint/only-throw-error
-        throw `Security Exception: cannot access ${prop}`;
-      },
-      configurable: false,
-    });
-  }
-});
-
-// @ts-expect-error dunno how to type this
-// eslint-disable-next-line no-proto, prefer-arrow-callback, func-names
-Object.getOwnPropertyNames(myGlobal.__proto__).forEach(function (prop) {
-  // eslint-disable-next-line no-prototype-builtins
-  if (!wl.hasOwnProperty(prop)) {
-    // @ts-expect-error dunno how to type this
-    // eslint-disable-next-line no-proto
-    Object.defineProperty(myGlobal.__proto__, prop, {
-      // eslint-disable-next-line func-names, object-shorthand
-      get: function () {
-        // eslint-disable-next-line no-throw-literal, @typescript-eslint/only-throw-error
-        throw `Security Exception: cannot access ${prop}`;
-      },
-      configurable: false,
-    });
-  }
-});
+// Block everything that is not whitelisted, on the global object and on its whole prototype chain:
+// e.g. `fetch`, `importScripts` and `setTimeout` are not on the global object or its prototype, but on `WorkerGlobalScope.prototype`, one level further up
+for (let obj: object | null = myGlobal; obj != null && obj !== Object.prototype; obj = Object.getPrototypeOf(obj) as object | null) {
+  const target = obj;
+  Object.getOwnPropertyNames(target).forEach((prop) => {
+    if (!Object.hasOwn(wl, prop)) {
+      Object.defineProperty(target, prop, {
+        get() {
+          // eslint-disable-next-line no-throw-literal, @typescript-eslint/only-throw-error
+          throw `Security Exception: cannot access ${prop}`;
+        },
+        configurable: false,
+      });
+    }
+  });
+}
 
 // Array(5000000000).join("adasdadadasd") instantly crashing some browser tabs
 // eslint-disable-next-line no-extend-native
@@ -108,21 +99,6 @@ Object.defineProperty(Array.prototype, 'join', {
     };
   }(Array.prototype.join),
 });
-
-
-/*
-  https://github.com/Zirak/SO-ChatBot/blob/accbfb4b8738781afaf4f080a6bb0337e13f7c25/source/codeWorker.js#L87
-
-  DOM specification doesn't define an enumerable `fetch` function object on
-  the global object so we add the property here, and the following code will
-  blacklist it. (`fetch` descends from `GlobalFetch`, and is thus present in
-  worker code as well)
-  Just in case someone runs the bot on some old browser where `fetch` is not
-  defined anyways, this will have no effect.
-  Reason for blacklisting fetch: well, same as XHR.
-*/
-// @ts-expect-error dunno how to type this
-myGlobal.fetch = undefined;
 
 
 // eslint-disable-next-line @stylistic/wrap-iife, func-names, unicorn-js/prefer-block-statement-over-iife -- TODO fix (new rule in @mifi/lint-config)
