@@ -18,6 +18,7 @@ import type { FFprobeStream } from '../../../common/ffprobe';
 import Button, { DialogButton } from './Button';
 import type { GeneratedOutFileNames, GenerateMergedOutFileNames } from '../util/outputNameTemplate';
 import { defaultMergedFileTemplate } from '../util/outputNameTemplate';
+import { escapeTemplateLiteral } from '../util/templateLiteral';
 import { dangerColor, primaryTextColor, saveColor, warningColor } from '../colors';
 import * as Dialog from './Dialog';
 import FileNameTemplateEditor from './FileNameTemplateEditor';
@@ -111,7 +112,9 @@ function ConcatDialog({ isShown, onHide, paths, mergedFileTemplate: storedMerged
       if (isShown && simpleMode && firstPath != null && fileFormat != null) {
         const generated = await generateFileNames(defaultMergedFileTemplate);
         if (abortController.signal.aborted) return;
-        setMergedFileTemplate(generated.fileNames[0]);
+        const [generatedFileName] = generated.fileNames;
+        // the generated name gets evaluated as a template, so escape it, or else a file name with `${...}` in it would be run as code
+        setMergedFileTemplate(generatedFileName != null ? escapeTemplateLiteral(generatedFileName) : undefined);
       }
     })().catch(console.error);
 
