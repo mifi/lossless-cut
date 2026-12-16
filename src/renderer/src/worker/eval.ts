@@ -19,6 +19,7 @@ export type ResponseMessageData = { id: number } & ({
 
 // If the worker hasn't answered any pending request for this long, assume it's stuck (e.g. an infinite loop in an expression) and replace it
 const timeoutMs = 5000;
+const graceMs = 1000;
 
 const pendingRequests = new Map<number, { resolve: (data: unknown) => void, reject: (err: Error) => void }>();
 
@@ -78,12 +79,16 @@ function resetTimeout() {
   if (pendingRequests.size === 0) return;
 
   timeout = setTimeout(() => {
-    console.warn('evalWorker timed out, restarting it');
-    // a stuck worker cannot be recovered, and it's shared, so it would block all later evaluations too
-    worker.terminate();
-    worker = createWorker();
-    rejectPendingRequests(new Error('safeishEval timed out'));
-    resetTimeout();
+    // If this (main) thread was blocked or suspended, the worker may have answered already, with its messages still queued behind this timer.
+    // So wait a bit more before giving up: any message handled in the meantime resets the timer
+    timeout = setTimeout(() => {
+      console.warn('evalWorker timed out, restarting it');
+      // a stuck worker cannot be recovered, and it's shared, so it would block all later evaluations too
+      worker.terminate();
+      worker = createWorker();
+      rejectPendingRequests(new Error('safeishEval timed out'));
+      resetTimeout();
+    }, graceMs);
   }, timeoutMs);
 }
 

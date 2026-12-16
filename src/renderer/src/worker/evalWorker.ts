@@ -46,6 +46,13 @@ const wl = {
   NaN: 1,
   undefined: 1,
 
+  // harmless utilities (no I/O) from `WorkerGlobalScope`, which templates and expressions may use
+  atob: 1,
+  btoa: 1,
+  crypto: 1,
+  structuredClone: 1,
+  performance: 1,
+
   // Chrome errors if you attempt to write over either of these properties, so put them in the whitelist
   // https://github.com/owl-factory/lantern/blob/addda28034d5d30a7ea720646aa56fefa8f05cf4/archive/src/nodes/sandbox/workers/sandboxed-code.worker.ts#L47
   TEMPORARY: 1,
