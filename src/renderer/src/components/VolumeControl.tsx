@@ -1,27 +1,42 @@
-import type { ChangeEventHandler } from 'react';
-import { memo, useState, useCallback, useRef, useEffect } from 'react';
+import type { ChangeEventHandler, Ref } from 'react';
+import { memo, useState, useCallback, useRef, useEffect, useImperativeHandle } from 'react';
 import { FaVolumeMute, FaVolumeUp } from 'react-icons/fa';
 import { useTranslation } from 'react-i18next';
 
 import useActionTitle from '../hooks/useActionTitle';
 
 
-function VolumeControl({ playbackVolume, setPlaybackVolume, onToggleMutedClick }: {
+export interface VolumeControlHandle {
+  show: () => void,
+}
+
+function VolumeControl({ playbackVolume, setPlaybackVolume, onToggleMutedClick, ref }: {
   playbackVolume: number,
   setPlaybackVolume: (a: number) => void,
   onToggleMutedClick: () => void,
+  ref: Ref<VolumeControlHandle>,
 }) {
   const [volumeControlVisible, setVolumeControlVisible] = useState(false);
   const timeoutRef = useRef<number>(undefined);
   const { t } = useTranslation();
   const actionTitle = useActionTitle();
 
-  useEffect(() => {
-    const clear = () => clearTimeout(timeoutRef.current);
-    clear();
+  const restartHideTimer = useCallback(() => {
+    clearTimeout(timeoutRef.current);
     timeoutRef.current = window.setTimeout(() => setVolumeControlVisible(false), 4000);
-    return () => clear();
-  }, [playbackVolume, volumeControlVisible]);
+  }, []);
+
+  const show = useCallback(() => {
+    setVolumeControlVisible(true);
+    restartHideTimer();
+  }, [restartHideTimer]);
+
+  useImperativeHandle(ref, () => ({ show }), [show]);
+
+  useEffect(() => {
+    if (volumeControlVisible) restartHideTimer();
+    return () => clearTimeout(timeoutRef.current);
+  }, [playbackVolume, restartHideTimer, volumeControlVisible]);
 
   const onVolumeChange = useCallback<ChangeEventHandler<HTMLInputElement>>((e) => {
     e.target.blur();
@@ -32,9 +47,9 @@ function VolumeControl({ playbackVolume, setPlaybackVolume, onToggleMutedClick }
     if (volumeControlVisible) {
       onToggleMutedClick();
     } else {
-      setVolumeControlVisible(true);
+      show();
     }
-  }, [onToggleMutedClick, volumeControlVisible]);
+  }, [onToggleMutedClick, show, volumeControlVisible]);
 
   const VolumeIcon = playbackVolume === 0 ? FaVolumeMute : FaVolumeUp;
 
