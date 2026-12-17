@@ -19,10 +19,25 @@ import { parseFfprobeDuration } from '../../common/util';
 
 const { ffmpeg } = window.require('@electron/remote').require('./index.js');
 
-const { renderWaveformPng, mapTimesToSegments, detectSceneChanges, captureFrames, captureFrameToFile, captureFrameToClipboard, getFfCommandLine, runFfmpegConcat, runFfmpegWithProgress, getDuration, abortFfmpegs, runFfmpeg, runFfprobe, getFfmpegPath, setCustomFfPath, checkFfExists } = ffmpeg;
+const { renderWaveformPng, mapTimesToSegments, detectSceneChanges, captureFrames, captureFrameToFile, captureFrameToClipboard, getFfCommandLine, runFfmpegConcat, runFfmpegWithProgress, getDuration, abortFfmpegs, runFfmpeg: runFfmpegRemote, runFfprobe, getFfmpegPath, setCustomFfPath, checkFfExists } = ffmpeg;
 
 
-export { renderWaveformPng, mapTimesToSegments, detectSceneChanges, captureFrames, captureFrameToFile, captureFrameToClipboard, getFfCommandLine, runFfmpegConcat, runFfmpegWithProgress, getDuration, abortFfmpegs, runFfmpeg, getFfmpegPath, setCustomFfPath };
+export { renderWaveformPng, mapTimesToSegments, detectSceneChanges, captureFrames, captureFrameToFile, captureFrameToClipboard, getFfCommandLine, runFfmpegConcat, runFfmpegWithProgress, getDuration, abortFfmpegs, getFfmpegPath, setCustomFfPath };
+
+type RunFfmpegRemoteParams = Parameters<typeof runFfmpegRemote>;
+
+// Translates `cancelSignal` for main, because an AbortSignal can't be passed through @electron/remote (see runFfmpegProcess)
+export async function runFfmpeg(args: RunFfmpegRemoteParams[0], { cancelSignal, ...execaOptions }: NonNullable<RunFfmpegRemoteParams[1]> & { cancelSignal?: AbortSignal | undefined } = {}, additionalOptions: RunFfmpegRemoteParams[2] = {}) {
+  return runFfmpegRemote(args, execaOptions, {
+    ...additionalOptions,
+    ...(cancelSignal != null && {
+      setAbort: (abort: () => void) => {
+        if (cancelSignal.aborted) abort();
+        else cancelSignal.addEventListener('abort', () => abort(), { once: true });
+      },
+    }),
+  });
+}
 
 
 export class RefuseOverwriteError extends Error {

@@ -5,6 +5,7 @@ import type * as ElectronRenderer from 'electron/renderer';
 import type Remote from '@electron/remote';
 import type path from 'node:path';
 import type fsPromises from 'node:fs/promises';
+import type os from 'node:os';
 import type mimeTypes from 'mime-types';
 import type i18nextFsBackend from 'i18next-fs-backend';
 import type cueParser from 'cue-parser';
@@ -51,6 +52,7 @@ declare global {
       T extends 'electron' ? typeof ElectronRenderer :
       T extends 'node:path' ? typeof path :
       T extends 'node:fs/promises' ? typeof fsPromises :
+      T extends 'node:os' ? typeof os :
       T extends 'mime-types' ? typeof mimeTypes :
       T extends 'i18next-fs-backend' ? typeof i18nextFsBackend :
       T extends 'cue-parser' ? typeof cueParser :

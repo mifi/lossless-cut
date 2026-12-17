@@ -67,6 +67,7 @@ import {
 import { shouldCopyStreamByDefault, getAudioStreams, getRealVideoStreams, isAudioDefinitelyNotSupported, willPlayerProperlyHandleVideo, doesPlayerSupportHevcPlayback, getSubtitleStreams, enableVideoTrack, enableAudioTrack, canHtml5PlayerPlayStreams, isMatroska } from './util/streams';
 import { needsHvc1Tag } from './util/metadata';
 import { exportEdlFile, readEdlFile, loadLlcProject, askForEdlImport, isLlcProjectPath } from './edlStore';
+import { getMuxNotSupportedReason } from './util/ffmpegErrors';
 import { formatYouTube, getFrameCountRaw, formatTsvHuman } from './edlFormats';
 import {
   getOutPath, getOutDir,
@@ -601,7 +602,7 @@ function App() {
   const isEncoding = needSmartCut || lossyMode != null;
 
   const {
-    concatFiles, html5ifyDummy, cutMultiple, concatCutSegments, html5ify, fixInvalidDuration, decimate, extractStreams, tryDeleteFiles,
+    concatFiles, html5ifyDummy, cutMultiple, checkMuxNotSupported, concatCutSegments, html5ify, fixInvalidDuration, decimate, extractStreams, tryDeleteFiles,
   } = useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart, isEncoding, lossyMode, enableOverwriteOutput, outputPlaybackRate, cutFromAdjustmentFrames, cutToAdjustmentFrames, appendLastCommandsLog, encCustomBitrate: encBitrate, appendFfmpegCommandLog, ffmpegHwaccel });
 
   const { previewFilePath, setPreviewFilePath, usingDummyVideo, setUsingDummyVideo, userHtml5ifyCurrentFile, convertFormatBatch, html5ifyAndLoadWithPreferences } = useHtml5ify({
@@ -993,7 +994,7 @@ function App() {
           return;
         }
         if (isMuxNotSupported(err)) {
-          showMuxNotSupported();
+          showMuxNotSupported(getMuxNotSupportedReason(getStdioString(err.stderr)));
           return;
         }
       }
@@ -1245,7 +1246,7 @@ function App() {
           return;
         }
         if (isMuxNotSupported(err)) {
-          showMuxNotSupported();
+          showMuxNotSupported(getMuxNotSupportedReason(getStdioString(err.stderr)));
           return;
         }
       }
@@ -1797,6 +1798,23 @@ function App() {
   }, [allFilesMeta, setCopyStreamIdsForPath]);
 
   const hvc1NeededStreams = useMemo(() => copyFileStreams.flatMap(({ path, streamIds }) => (allFilesMeta[path]?.streams ?? []).filter((stream) => streamIds.includes(stream.index) && needsHvc1Tag({ stream, outFormat: fileFormat, customTag: paramsByFile.get(path)?.paramsByStream.get(stream.index)?.tag }))), [allFilesMeta, copyFileStreams, fileFormat, paramsByFile]);
+
+  // While the export confirm dialog is open, check whether the output format can hold the tracks (e.g. H.264 can't go into WebM)
+  const [muxNotSupported, setMuxNotSupported] = useState<{ reason: string | undefined }>();
+  useEffect(() => {
+    if (!exportConfirmOpen || fileFormat == null || filePath == null) return undefined;
+    const abortController = new AbortController();
+    const timeout = setTimeout(async () => {
+      const result = await checkMuxNotSupported({ copyFileStreams, allFilesMeta, fileDuration, outFormat: fileFormat, rotation: isRotationSet ? effectiveRotation : undefined, shortestFlag, ffmpegExperimental, preserveMetadata, preserveMovData, preserveChapters, paramsByFile, detectedFps, signal: abortController.signal });
+      if (!abortController.signal.aborted) setMuxNotSupported(result);
+    }, 300);
+    return () => {
+      clearTimeout(timeout);
+      abortController.abort();
+    };
+  }, [allFilesMeta, checkMuxNotSupported, copyFileStreams, detectedFps, effectiveRotation, exportConfirmOpen, ffmpegExperimental, fileDuration, fileFormat, filePath, isRotationSet, paramsByFile, preserveChapters, preserveMetadata, preserveMovData, shortestFlag]);
+  // Keep showing the previous result until the new one arrives (to avoid flickering), unless the dialog was closed or the format changed
+  useEffect(() => () => setMuxNotSupported(undefined), [exportConfirmOpen, fileFormat]);
 
   const updateStreamParams = useCallback<Parameters<typeof StreamsSelector>[0]['updateStreamParams']>((fileId, streamId, setter) => setParamsByFile(produce((draft) => {
     if (!draft.has(fileId)) draft.set(fileId, { metadata: {}, paramsByStream: new Map() });
@@ -2796,7 +2814,7 @@ function App() {
 
                 {/* Dialogs */}
 
-                <ExportConfirm areWeCutting={areWeCutting} segmentsOrInverse={segmentsOrInverse} segmentsToExport={segmentsToExport} willMerge={willMerge} visible={exportConfirmOpen} onClosePress={closeExportConfirm} onExportConfirm={onExportConfirm} renderOutFmt={renderOutFmt} outputDir={outputDir} numStreamsTotal={numStreamsTotal} numStreamsToCopy={numStreamsToCopy} onShowStreamsSelectorClick={handleShowStreamsSelectorClick} outFormat={fileFormat} cutFileTemplate={cutFileTemplateOrDefault} cutMergedFileTemplate={cutMergedFileTemplateOrDefault} generateCutFileNames={generateCutFileNames} generateCutMergedFileNames={generateCutMergedFileNames} currentSegIndexSafe={currentSegIndexSafe} mainCopiedThumbnailStreams={mainCopiedThumbnailStreams} hvc1NeededStreams={hvc1NeededStreams} needSmartCut={needSmartCut} isEncoding={isEncoding} encBitrate={encBitrate} setEncBitrate={setEncBitrate} toggleSettings={toggleSettings} outputPlaybackRate={outputPlaybackRate} lossyMode={lossyMode} neighbouringKeyFrames={neighbouringKeyFrames} findNearestKeyFrameTime={findNearestKeyFrameTime} />
+                <ExportConfirm areWeCutting={areWeCutting} segmentsOrInverse={segmentsOrInverse} segmentsToExport={segmentsToExport} willMerge={willMerge} visible={exportConfirmOpen} onClosePress={closeExportConfirm} onExportConfirm={onExportConfirm} renderOutFmt={renderOutFmt} outputDir={outputDir} numStreamsTotal={numStreamsTotal} numStreamsToCopy={numStreamsToCopy} onShowStreamsSelectorClick={handleShowStreamsSelectorClick} outFormat={fileFormat} cutFileTemplate={cutFileTemplateOrDefault} cutMergedFileTemplate={cutMergedFileTemplateOrDefault} generateCutFileNames={generateCutFileNames} generateCutMergedFileNames={generateCutMergedFileNames} currentSegIndexSafe={currentSegIndexSafe} mainCopiedThumbnailStreams={mainCopiedThumbnailStreams} hvc1NeededStreams={hvc1NeededStreams} muxNotSupported={muxNotSupported} needSmartCut={needSmartCut} isEncoding={isEncoding} encBitrate={encBitrate} setEncBitrate={setEncBitrate} toggleSettings={toggleSettings} outputPlaybackRate={outputPlaybackRate} lossyMode={lossyMode} neighbouringKeyFrames={neighbouringKeyFrames} findNearestKeyFrameTime={findNearestKeyFrameTime} />
 
                 <Dialog.Root open={streamsSelectorShown} onOpenChange={setStreamsSelectorShown}>
                   <Dialog.Portal>

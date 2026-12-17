@@ -4,9 +4,10 @@ import pMap from 'p-map';
 import invariant from 'tiny-invariant';
 import i18n from 'i18next';
 
-import { getSuffixedOutPath, transferTimestamps, getOutFileExtension, getOutDir, getHtml5ifiedPath, unlinkWithRetry, getFrameDuration, isMac, html5ifiedPrefix, html5dummySuffix, assertFileExists, decodeText, isExecaError, getStdioString } from '../util';
+import { getSuffixedOutPath, transferTimestamps, getOutFileExtension, getOutDir, getHtml5ifiedPath, unlinkWithRetry, getFrameDuration, isMac, html5ifiedPrefix, html5dummySuffix, assertFileExists, decodeText, isExecaError, getStdioString, isMuxNotSupported, isAbortedError } from '../util';
 import { isCuttingStart, isCuttingEnd, runFfmpegWithProgress, getFfCommandLine, getDuration, createChaptersFromSegments, readFileFfprobeMeta, getExperimentalArgs, getVideoTimescaleArgs, logStdoutStderr, runFfmpegConcat, RefuseOverwriteError, runFfmpeg, findKeyframeNearTime } from '../ffmpeg';
-import { flacEncodeArgs, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, isCropActive, isAspectRatioActive } from '../util/streams';
+import { flacEncodeArgs, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, isCropActive, isAspectRatioActive, getSmartCutStreams, getRealVideoStreams } from '../util/streams';
+import { getMuxNotSupportedReason } from '../util/ffmpegErrors';
 import { needsSmartCut, getCodecParams } from '../smartcut';
 import { getGuaranteedSegments, isDurationValid } from '../segments';
 import type { FFprobeStream } from '../../../common/ffprobe';
@@ -19,7 +20,31 @@ import mainApi from '../mainApi';
 import { formatFfmpegNumber, getFixChannelLayoutFilter, getHwaccelArgs, hasCustomChannelLayout } from '../../../common/util';
 import { join, resolve, dirname, extname } from '../util/path';
 
-const { writeFile, mkdir, access, constants: { W_OK } } = window.require('node:fs/promises');
+const { writeFile, mkdir, mkdtemp, rm, access, constants: { W_OK } } = window.require('node:fs/promises');
+const { tmpdir } = window.require('node:os');
+
+interface LosslessCutParams {
+  keyframeCut: boolean,
+  avoidNegativeTs: AvoidNegativeTs | undefined,
+  copyFileStreams: CopyfileStreams,
+  cutFrom: number,
+  cutTo: number,
+  chaptersPath: string | undefined,
+  outPath: string,
+  fileDuration: number | undefined,
+  rotation: number | undefined,
+  allFilesMeta: AllFilesMeta,
+  outFormat: string,
+  shortestFlag: boolean,
+  ffmpegExperimental: boolean,
+  preserveMetadata: PreserveMetadata,
+  preserveMovData: boolean,
+  preserveChapters: boolean,
+  movFastStart: boolean,
+  paramsByFile: ParamsByFile,
+  videoTimebase?: number | undefined,
+  detectedFps?: number | undefined,
+}
 
 
 export class OutputNotWritableError extends Error {
@@ -253,31 +278,12 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
     }
   }, [appendLastCommandsLog, shouldSkipExistingFile, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
 
-  const losslessCutSingle = useCallback(async ({
-    keyframeCut: ssBeforeInput, avoidNegativeTs, copyFileStreams, cutFrom, cutTo, chaptersPath, onProgress, outPath,
+  const getLosslessCutArgs = useCallback(({
+    keyframeCut: ssBeforeInput, avoidNegativeTs, copyFileStreams, cutFrom, cutTo, chaptersPath, outPath, outputArgs = [],
     fileDuration, rotation, allFilesMeta, outFormat, shortestFlag, ffmpegExperimental, preserveMetadata, preserveMovData, preserveChapters, movFastStart, paramsByFile, videoTimebase, detectedFps,
-  }: {
-    keyframeCut: boolean,
-    avoidNegativeTs: AvoidNegativeTs | undefined,
-    copyFileStreams: CopyfileStreams,
-    cutFrom: number,
-    cutTo: number,
-    chaptersPath: string | undefined,
-    onProgress: (p: number) => void,
-    outPath: string,
-    fileDuration: number | undefined,
-    rotation: number | undefined,
-    allFilesMeta: AllFilesMeta,
-    outFormat: string,
-    shortestFlag: boolean,
-    ffmpegExperimental: boolean,
-    preserveMetadata: PreserveMetadata,
-    preserveMovData: boolean,
-    preserveChapters: boolean,
-    movFastStart: boolean,
-    paramsByFile: ParamsByFile,
-    videoTimebase?: number | undefined,
-    detectedFps?: number,
+  }: LosslessCutParams & {
+    /** extra output options */
+    outputArgs?: string[],
   }) => {
     const frameDuration = getFrameDuration(detectedFps);
 
@@ -497,15 +503,82 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
 
       ...getVideoTimescaleArgs(videoTimebase),
 
+      ...outputArgs,
+
       '-f', outFormat, '-y', outPath,
     ];
+
+    return { ffmpegArgs, cutDuration };
+  }, [cutFromAdjustmentFrames, cutToAdjustmentFrames, filePath, getOutputPlaybackRateArgs]);
+
+  const losslessCutSingle = useCallback(async ({ onProgress, ...params }: LosslessCutParams & { onProgress: (p: number) => void }) => {
+    const { ffmpegArgs, cutDuration } = getLosslessCutArgs(params);
 
     appendFfmpegCommandLog(ffmpegArgs);
     const result = await runFfmpegWithProgress({ ffmpegArgs, duration: cutDuration, onProgress });
     logStdoutStderr(result);
 
+    const { outPath, cutFrom, cutTo, fileDuration } = params;
+    invariant(filePath != null);
     await transferTimestamps({ inPath: filePath, outPath, cutFrom, cutTo, treatInputFileModifiedTimeAsStart, duration: isDurationValid(fileDuration) ? fileDuration : undefined, treatOutputFileModifiedTimeAsStart });
-  }, [appendFfmpegCommandLog, cutFromAdjustmentFrames, cutToAdjustmentFrames, filePath, getOutputPlaybackRateArgs, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
+  }, [appendFfmpegCommandLog, filePath, getLosslessCutArgs, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
+
+  // With smart cut and lossy mode, we only cut/encode the main file (no externally added files)
+  const getStreamsToCopyFromMainFile = useCallback(({ copyFileStreams, allFilesMeta }: { copyFileStreams: CopyfileStreams, allFilesMeta: AllFilesMeta }) => {
+    invariant(filePath != null);
+    const { streams } = allFilesMeta[filePath]!;
+    return (copyFileStreams.find(({ path }) => path === filePath)?.streamIds ?? []).flatMap((streamId) => {
+      const match = streams.find((stream) => stream.index === streamId);
+      return match ? [match] : [];
+    });
+  }, [filePath]);
+
+  /**
+  Whether the output format can hold the streams that are going to be exported, by letting ffmpeg write only the header of the output (to the null device).
+  Returns the muxer's reason (if it gave one) when it can't, or undefined if it can, or if the check failed for another reason (it should never block exporting).
+  */
+  const checkMuxNotSupported = useCallback(async ({ copyFileStreams: copyFileStreamsIn, allFilesMeta, fileDuration, signal, ...params }: Omit<LosslessCutParams, 'cutFrom' | 'cutTo' | 'chaptersPath' | 'outPath' | 'keyframeCut' | 'avoidNegativeTs' | 'movFastStart'> & { signal: AbortSignal }) => {
+    let tmpDir: string | undefined;
+    try {
+      let copyFileStreams = copyFileStreamsIn;
+      if (isEncoding) {
+        // the same streams as cutMultiple. Lossy mode encodes the video, so we can't check it by copying it
+        invariant(filePath != null);
+        const mainStreams = getStreamsToCopyFromMainFile({ copyFileStreams, allFilesMeta });
+        const streams = getSmartCutStreams(mainStreams, getRealVideoStreams(mainStreams)[0]?.index).filter((stream) => lossyMode == null || stream.codec_type !== 'video');
+        copyFileStreams = [{ path: filePath, streamIds: streams.map((stream) => stream.index) }];
+      }
+      if (copyFileStreams.every(({ streamIds }) => streamIds.length === 0)) return undefined;
+
+      // Not the null device, because some muxers write more files next to the output (e.g. HLS segments)
+      tmpDir = await mkdtemp(join(tmpdir(), 'llc-muxcheck-'));
+
+      const { ffmpegArgs } = getLosslessCutArgs({
+        ...params,
+        copyFileStreams,
+        allFilesMeta,
+        fileDuration,
+        // No cutting, chapters or faststart (which reads the output back), because they don't affect which codecs the muxer accepts
+        cutFrom: 0,
+        cutTo: isDurationValid(fileDuration) ? fileDuration : 0,
+        keyframeCut: false,
+        avoidNegativeTs: undefined,
+        chaptersPath: undefined,
+        movFastStart: false,
+        outputArgs: ['-t', '0'],
+        outPath: join(tmpDir, 'out'),
+      });
+
+      await runFfmpeg(ffmpegArgs, { cancelSignal: signal }, { logCli: false });
+      return undefined;
+    } catch (err) {
+      if (isExecaError(err) && isMuxNotSupported(err)) return { reason: getMuxNotSupportedReason(getStdioString(err.stderr)) };
+      if (!isAbortedError(err)) console.warn('Mux check failed', err);
+      return undefined;
+    } finally {
+      if (tmpDir != null) await rm(tmpDir, { recursive: true, force: true }).catch((err: unknown) => console.warn('Failed to delete', tmpDir, err));
+    }
+  }, [filePath, getLosslessCutArgs, getStreamsToCopyFromMainFile, isEncoding, lossyMode]);
 
   // inspired by https://gist.github.com/fernandoherreradelasheras/5eca67f4200f1a7cc8281747da08496e
   const cutEncodeSmartPart = useCallback(async ({ cutFrom, cutTo, outPath, outFormat, videoCodec, videoBitrate, videoTimebase, allFilesMeta, copyFileStreams, videoStreamIndex, ffmpegExperimental, hasBFrames }: {
@@ -644,13 +717,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
 
       // we are probably encoding (`isEncoding`: true, smart cut or lossy mode)
 
-      // smart cut only supports cutting main file (no externally added files)
-      const { streams } = allFilesMeta[filePath]!;
-      const streamsToCopyFromMainFile = copyFileStreams.find(({ path }) => path === filePath)!.streamIds
-        .flatMap((streamId) => {
-          const match = streams.find((stream) => stream.index === streamId);
-          return match ? [match] : [];
-        });
+      const streamsToCopyFromMainFile = getStreamsToCopyFromMainFile({ copyFileStreams, allFilesMeta });
 
       const sourceCodecParams = await getCodecParams({ path: filePath, fileDuration, streams: streamsToCopyFromMainFile });
       const { videoStream, videoTimebase } = sourceCodecParams;
@@ -659,8 +726,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
 
       const copyFileStreamsFiltered = [{
         path: filePath,
-        // with smart cut, we only copy/cut *one* video stream, and *all* other non-video streams (main file only)
-        streamIds: streamsToCopyFromMainFile.filter((stream) => stream.index === videoStream.index || stream.codec_type !== 'video').map((stream) => stream.index),
+        streamIds: getSmartCutStreams(streamsToCopyFromMainFile, videoStream.index).map((stream) => stream.index),
       }];
 
       // eslint-disable-next-line no-shadow, unicorn-js/no-unnecessary-parameters -- TODO fix (new rule in @mifi/lint-config)
@@ -761,7 +827,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
     } finally {
       if (chaptersPath) await tryDeleteFiles([chaptersPath]);
     }
-  }, [shouldSkipExistingFile, isEncoding, filePath, lossyMode, losslessCutSingle, cutEncodeSmartPart, encCustomBitrate, concatFiles, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
+  }, [shouldSkipExistingFile, isEncoding, filePath, lossyMode, losslessCutSingle, cutEncodeSmartPart, encCustomBitrate, concatFiles, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart, getStreamsToCopyFromMainFile]);
 
   const concatCutSegments = useCallback(async ({ customOutDir, outFormat, segmentPaths, ffmpegExperimental, onProgress, preserveMovData, movFastStart, chapterNames, preserveMetadataOnMerge, mergedOutFilePath }: {
     customOutDir: string | undefined,
@@ -1173,7 +1239,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
   }, [extractAttachmentStreams, extractNonAttachmentStreams, filePath]);
 
   return {
-    cutMultiple, concatFiles, html5ify, html5ifyDummy, fixInvalidDuration, decimate, concatCutSegments, extractStreams, tryDeleteFiles,
+    cutMultiple, checkMuxNotSupported, concatFiles, html5ify, html5ifyDummy, fixInvalidDuration, decimate, concatCutSegments, extractStreams, tryDeleteFiles,
   };
 }
 

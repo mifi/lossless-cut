@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 
-import { enableAudioTrack, enableVideoTrack, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
+import { enableAudioTrack, enableVideoTrack, getEffectiveAvoidNegativeTs, getSmartCutStreams, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
 import type { FFprobeStreamDisposition } from '../../../common/ffprobe';
 import type { ChromiumHTMLVideoElement, LiteFFprobeStream } from '../types';
 
@@ -266,6 +266,15 @@ test('hasFileEdits', () => {
   expect(hasFileEdits({ metadata: {}, paramsByStream: new Map(), offset: 0 })).toBe(false);
   expect(hasFileEdits({ metadata: {}, paramsByStream: new Map(), offset: 1.5 })).toBe(true);
   expect(hasFileEdits({ metadata: { title: 'a' }, paramsByStream: new Map() })).toBe(true);
+});
+
+test('getSmartCutStreams', () => {
+  const video1 = { index: 0, codec_type: 'video' } as const;
+  const video2 = { index: 1, codec_type: 'video' } as const;
+  const audio = { index: 2, codec_type: 'audio' } as const;
+  const coverArt = { index: 3, codec_type: 'video' } as const;
+  expect(getSmartCutStreams([video1, video2, audio, coverArt], 1)).toStrictEqual([video2, audio]);
+  expect(getSmartCutStreams([audio, coverArt], undefined)).toStrictEqual([audio]);
 });
 
 // html5 track ids are 1-indexed (ffmpeg stream index + 1)
