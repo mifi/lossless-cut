@@ -20,12 +20,14 @@ jobs:
         working-directory: website
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
 
       # todo remove once fixed https://github.com/actions/setup-node/issues/531
       - run: corepack enable
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: website/.node-version
           cache: 'yarn'
