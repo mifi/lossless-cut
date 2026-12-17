@@ -227,7 +227,15 @@ function mapInputToOutputFormat(requestedFormat: string | undefined) {
   return requestedFormat;
 }
 
+// FFmpeg's MP4/MOV muxer cannot stream copy these codecs ("input packet contains no samples"), but Matroska can
+// https://github.com/mifi/lossless-cut/issues/3279
+const movUncopyableAudioCodecs = new Set(['adpcm_ima_wav', 'adpcm_ms']);
+
 export function mapRecommendedDefaultFormat({ streams, sourceFormat }: { streams: FFprobeStream[], sourceFormat: string | undefined }) {
+  if (isMov(sourceFormat) && streams.some((stream) => movUncopyableAudioCodecs.has(stream.codec_name))) {
+    return { format: 'matroska', message: i18n.t('This file contains an audio track that FFmpeg is unable to losslessly mux into the MP4 or MOV format, so MKV has been auto-selected as the default output format.') };
+  }
+
   // Certain codecs cannot be muxed by ffmpeg into mp4, but in MOV they can
   // so we default to MOV instead in those cases https://github.com/mifi/lossless-cut/issues/948
   if (sourceFormat === 'mp4' && streams.some((stream) => pcmAudioCodecs.includes(stream.codec_name))) {
