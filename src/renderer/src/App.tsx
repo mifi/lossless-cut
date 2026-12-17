@@ -93,7 +93,7 @@ import { askExtractFramesAsImages } from './dialogs/extractFrames';
 import type { CleanupChoicesType, OpenFileResponse } from './dialogs';
 import { askForOutDir, askForImportChapters, askForFileOpenAction, showDiskFull, showExportFailedDialog, showConcatFailedDialog, openYouTubeChaptersDialog, showRefuseToOverwrite, showOpenDialog, showMuxNotSupported, promptDownloadMediaUrl, showOutputNotWritable, deleteFiles, mustDisallowVob, toastError } from './dialogs';
 import { openSendReportDialog } from './reporting';
-import { sortSegments, convertSegmentsToChaptersWithGaps, hasAnySegmentOverlap, isDurationValid, getPlaybackAction, getSegmentTags, filterNonMarkers, isInitialSegment, getExtractedFramesSegPrefix } from './segments';
+import { sortSegments, convertSegmentsToChaptersWithGaps, hasAnySegmentOverlap, isDurationValid, getPlaybackAction, isPlaybackInAdjacentSegment, getSegmentTags, filterNonMarkers, isInitialSegment, getExtractedFramesSegPrefix } from './segments';
 import type { GenerateMergedOutFileNamesParams, GeneratedOutFileNames } from './util/outputNameTemplate';
 import { generateCutFileNames as generateCutFileNamesRaw, generateCutMergedFileNames as generateCutMergedFileNamesRaw, generateMergedFileNames as generateMergedFileNamesRaw, defaultCutFileTemplate, defaultCutMergedFileTemplate, defaultMergedFileTemplate } from './util/outputNameTemplate';
 import { rightBarWidth, leftBarWidth, ffmpegExtractWindow, zoomMax } from './util/constants';
@@ -808,7 +808,11 @@ function App() {
           }
           const nextSelectedSegment = selectedSegmentsWithoutMarkers[newSelectedSegmentIndex];
           if (nextSelectedSegment != null) {
-            seekAbs(nextSelectedSegment.start);
+            if (isPlaybackInAdjacentSegment({ playingSegment: { end: playingSegment.end }, nextSegment: nextSelectedSegment, currentTime })) {
+              setCommandedTime(currentTime); // no need to seek, but the next segment must be found at the cursor
+            } else {
+              seekAbs(nextSelectedSegment.start);
+            }
             const newIndex = cutSegments.findIndex((segment) => segment.segId === nextSelectedSegment.segId);
             if (newIndex !== -1) setCurrentSegIndex(newIndex);
           }
@@ -821,7 +825,7 @@ function App() {
         }
       }
     }
-  }, [commandedTimeRef, cutSegments, findSegmentsAtCursor, pause, playbackModeRef, playerTime, playingRef, seekAbs, selectedSegments, setCurrentSegIndex, setPlaybackMode, setPlayerTime]);
+  }, [commandedTimeRef, cutSegments, findSegmentsAtCursor, pause, playbackModeRef, playerTime, playingRef, seekAbs, selectedSegments, setCommandedTime, setCurrentSegIndex, setPlaybackMode, setPlayerTime]);
 
   const closeFileWithConfirm = useCallback(async () => {
     if (!isFileOpened || workingRef.current) return;

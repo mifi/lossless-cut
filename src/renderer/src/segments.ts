@@ -268,6 +268,15 @@ export function getPlaybackAction({ playbackMode, currentTime, playingSegment }:
   return undefined; // no action
 }
 
+// When playing selected segments in order and the next segment starts where the playing one ends (e.g. after splitting a segment),
+// playback has already continued into the next segment, so seeking back to its start would only cause a stutter at the seam
+// https://github.com/mifi/lossless-cut/issues/3300
+export const isPlaybackInAdjacentSegment = ({ playingSegment, nextSegment, currentTime }: {
+  playingSegment: { end: number },
+  nextSegment: { start: number, end: number },
+  currentTime: number,
+}) => nextSegment.start >= playingSegment.end && nextSegment.start <= currentTime && currentTime < nextSegment.end;
+
 export const getNumDigits = (value: number) => Math.floor(value > 0 ? Math.log10(value) : 0) + 1;
 
 export function formatSegNum(segIndex: number, numSegments: number, minLength = 0) {
