@@ -1,6 +1,6 @@
 import { test, it, expect, describe } from 'vitest';
 
-import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments } from './segments';
+import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments, isPlaybackInAdjacentSegment } from './segments';
 
 it('converts segments to chapters with gaps', () => {
   expect(convertSegmentsToChaptersWithGaps([
@@ -243,5 +243,28 @@ describe('combineOverlappingSegments', () => {
     ];
 
     expect(combineOverlappingSegments(segments)).toMatchSnapshot();
+  });
+});
+
+describe('isPlaybackInAdjacentSegment', () => {
+  const playingSegment = { end: 10 };
+
+  it('continues into a next segment that starts where the playing segment ends', () => {
+    // timeupdate fires a little after the playing segment's end
+    expect(isPlaybackInAdjacentSegment({ playingSegment, nextSegment: { start: 10, end: 20 }, currentTime: 10.2 })).toBe(true);
+    expect(isPlaybackInAdjacentSegment({ playingSegment, nextSegment: { start: 10, end: 20 }, currentTime: 10 })).toBe(true);
+  });
+
+  it('seeks when there is a gap before the next segment', () => {
+    expect(isPlaybackInAdjacentSegment({ playingSegment, nextSegment: { start: 15, end: 20 }, currentTime: 10.2 })).toBe(false);
+  });
+
+  it('seeks when the next segment starts earlier (overlapping, looping back or out of order)', () => {
+    expect(isPlaybackInAdjacentSegment({ playingSegment, nextSegment: { start: 5, end: 20 }, currentTime: 10.2 })).toBe(false);
+    expect(isPlaybackInAdjacentSegment({ playingSegment, nextSegment: { start: 0, end: 10 }, currentTime: 10.2 })).toBe(false);
+  });
+
+  it('seeks when playback has already passed the next segment', () => {
+    expect(isPlaybackInAdjacentSegment({ playingSegment, nextSegment: { start: 10, end: 10.1 }, currentTime: 10.2 })).toBe(false);
   });
 });
