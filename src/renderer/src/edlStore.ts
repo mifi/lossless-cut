@@ -11,8 +11,10 @@ import { llcProjectV1Schema, llcProjectV2Schema } from './types';
 import { mapSaveableSegments } from './segments';
 import isDev from './isDev';
 import { basename } from './util/path';
+import writeFileAtomic from './util/writeFileAtomic';
 
-const { readFile, writeFile } = window.require('node:fs/promises');
+const fsPromises = window.require('node:fs/promises');
+const { readFile, writeFile } = fsPromises;
 const cueParser = window.require('cue-parser');
 
 const { dialog } = window.require('@electron/remote');
@@ -92,7 +94,8 @@ export async function saveLlcProject({ savePath, mediaFilePath, cutSegments }: {
     mediaFileName: basename(mediaFilePath),
     cutSegments: mapSaveableSegments(cutSegments),
   };
-  await writeFile(savePath, JSON5.stringify(projectData, null, 2));
+  // atomic, so that the project file is never left corrupt (it is autosaved often)
+  await writeFileAtomic(fsPromises, savePath, JSON5.stringify(projectData, null, 2));
 }
 
 export const isLlcProjectPath = (path: string) => path.toLowerCase().endsWith('.llc');
