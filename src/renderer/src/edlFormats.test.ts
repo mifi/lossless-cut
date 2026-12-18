@@ -1,7 +1,7 @@
 import { it, describe, expect, test } from 'vitest';
 
 import type { Otio } from './edlFormats';
-import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
+import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, formatFcpXml, getFcpXmlFrameDuration, pathToFileUrl, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
 import { readFixture, readFixtureBinary } from './test/util';
 import otioFixture from './test/fixtures/otio';
 
@@ -421,4 +421,79 @@ test('parseDjiGps2', () => {
 
 test('otio', () => {
   expect(parseOtio(otioFixture satisfies Otio)).toMatchSnapshot();
+});
+
+describe('formatFcpXml', () => {
+  const filePath = '/Users/me/Movies/My Video.mp4';
+  const fileName = 'My Video.mp4';
+
+  test('getFcpXmlFrameDuration', () => {
+    expect(getFcpXmlFrameDuration(25)).toStrictEqual({ num: 1, den: 25 });
+    expect(getFcpXmlFrameDuration(29.97)).toStrictEqual({ num: 1001, den: 30000 });
+    expect(getFcpXmlFrameDuration(30000 / 1001)).toStrictEqual({ num: 1001, den: 30000 });
+    expect(getFcpXmlFrameDuration(23.976)).toStrictEqual({ num: 1001, den: 24000 });
+    expect(getFcpXmlFrameDuration(60)).toStrictEqual({ num: 1, den: 60 });
+    expect(getFcpXmlFrameDuration(undefined)).toStrictEqual({ num: 1, den: 30 });
+    expect(getFcpXmlFrameDuration(0)).toStrictEqual({ num: 1, den: 30 });
+  });
+
+  test('pathToFileUrl', () => {
+    expect(pathToFileUrl('/Users/me/My Video.mp4')).toBe('file:///Users/me/My%20Video.mp4');
+    expect(pathToFileUrl(String.raw`C:\Users\me\clip #1.mp4`)).toBe('file:///C:/Users/me/clip%20%231.mp4');
+  });
+
+  test('matches snapshot', () => {
+    expect(formatFcpXml({
+      cutSegments: [{ start: 1, end: 3, name: 'Intro' }, { start: 10, end: 12.5, name: 'A & B <test>' }],
+      fps: 25,
+      fileDuration: 60,
+      filePath,
+      fileName,
+    })).toMatchSnapshot();
+  });
+
+  test('round trip through parseFcpXml keeps source times and order', () => {
+    const cutSegments = [{ start: 5, end: 8 }, { start: 1, end: 2.4 }, { start: 20, end: 21 }];
+    const xml = formatFcpXml({ cutSegments, fps: 25, fileDuration: 30, filePath, fileName });
+    expect(parseFcpXml(xml)).toStrictEqual(cutSegments);
+  });
+
+  test('round trip with NTSC frame rate stays frame accurate', () => {
+    const fps = 30000 / 1001;
+    // times that are exactly on a frame
+    const cutSegments = [{ start: (30 * 1001) / 30000, end: (90 * 1001) / 30000 }];
+    const xml = formatFcpXml({ cutSegments, fps, fileDuration: 10, filePath, fileName });
+    expect(xml).toContain('frameDuration="1001/30000s"');
+    expect(xml).toContain('start="30030/30000s"');
+    expect(xml).toContain('duration="60060/30000s"');
+    const [parsed] = parseFcpXml(xml);
+    expect(parsed!.start).toBeCloseTo(cutSegments[0]!.start, 10);
+    expect(parsed!.end).toBeCloseTo(cutSegments[0]!.end, 10);
+  });
+
+  test('rounds times to the nearest frame', () => {
+    const xml = formatFcpXml({ cutSegments: [{ start: 1.01, end: 2.03 }], fps: 25, fileDuration: 10, filePath, fileName });
+    expect(xml).toContain('start="25/25s" duration="26/25s"');
+  });
+
+  test('places clips one after another on the timeline', () => {
+    const xml = formatFcpXml({ cutSegments: [{ start: 0, end: 2 }, { start: 10, end: 11 }], fps: 25, fileDuration: 20, filePath, fileName });
+    expect(xml).toContain('offset="0s" start="0s" duration="50/25s"');
+    expect(xml).toContain('offset="50/25s" start="250/25s" duration="25/25s"');
+    expect(xml).toContain('<sequence format="r1" duration="75/25s"');
+  });
+
+  test('skips markers and segments shorter than one frame', () => {
+    const xml = formatFcpXml({ cutSegments: [{ start: 1 }, { start: 2, end: 2.01 }, { start: 3, end: 4 }], fps: 25, fileDuration: 10, filePath, fileName });
+    expect(parseFcpXml(xml)).toStrictEqual([{ start: 3, end: 4 }]);
+  });
+
+  test('asset duration covers segments beyond an unknown file duration', () => {
+    const xml = formatFcpXml({ cutSegments: [{ start: 0, end: 4 }], fps: 25, fileDuration: undefined, filePath, fileName });
+    expect(xml).toContain('<asset id="r2" name="My Video.mp4" start="0s" duration="100/25s"');
+  });
+
+  test('throws when there is nothing to export', () => {
+    expect(() => formatFcpXml({ cutSegments: [{ start: 1 }], fps: 25, fileDuration: 10, filePath, fileName })).toThrow('No segments');
+  });
 });
