@@ -186,6 +186,12 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
               },
             },
             {
+              label: esc(t('CMX 3600 EDL')),
+              click() {
+                mainWindow.webContents.send('exportEdlFile', 'cmx3600');
+              },
+            },
+            {
               label: esc(t('Start times as YouTube Chapters')),
               click() {
                 mainWindow.webContents.send('exportYouTube');
