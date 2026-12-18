@@ -10,7 +10,7 @@ import type { ICueSheet, ITrack } from 'cue-parser/lib/types';
 import { z } from 'zod';
 
 import { formatDuration } from './util/duration';
-import { invertSegments, sortSegments } from './segments';
+import { combineOverlappingSegments, filterNonMarkers, invertSegments, isDurationValid, sortSegments } from './segments';
 import type { GetFrameCount, SegmentBase, SegmentTags } from './types';
 import parseCmx3600 from './cmx3600';
 import { UserFacingError } from '../errors';
@@ -165,7 +165,7 @@ export async function parseCutlist(clStr: string) {
   return cutArr;
 }
 
-export async function parseMplayerEdl(text: string) {
+export async function parseMplayerEdl(text: string, fileDuration?: number) {
   const allRows = text.split('\n').flatMap((line) => {
     const match = /^\s*(\S+)\s+(\S+)\s+([0-3])\s*$/.exec(line);
     if (!match) return [];
@@ -181,7 +181,11 @@ export async function parseMplayerEdl(text: string) {
   const sceneMarkers = allRows.filter((row) => row.type === 2);
   const commercialBreaks = allRows.filter((row) => row.type === 3);
 
-  const inverted = invertSegments(sortSegments(cutAwaySegments), true, true);
+  const keepRanges = invertSegments(sortSegments(cutAwaySegments), true, true);
+  // A skip through EOF leaves no open-ended range to keep after it.
+  const inverted = isDurationValid(fileDuration)
+    ? keepRanges.filter(({ start, end }) => end != null || start < fileDuration)
+    : keepRanges;
 
   const map = (segments: SegmentBase[], name: string, type: 0 | 1 | 2 | 3) => segments.map(({ start, end }) => ({ start, end, name, tags: { mplayerEdlType: String(type) } }));
 
@@ -191,8 +195,28 @@ export async function parseMplayerEdl(text: string) {
     ...map(sceneMarkers, 'Scene Marker', 2),
     ...map(commercialBreaks, 'Commercial Break', 3),
   ];
-  if (out.length === 0) throw new UserFacingError(i18n.t('Invalid EDL data found'));
+  if (out.length === 0) {
+    if (keepRanges.length > 0) throw new UserFacingError(i18n.t('The MPlayer EDL skips the entire file. There are no segments to import.'));
+    throw new UserFacingError(i18n.t('Invalid EDL data found'));
+  }
   return out;
+}
+
+export function formatMplayerEdl(segments: SegmentBase[], fileDuration: number | undefined) {
+  if (!isDurationValid(fileDuration)) throw new UserFacingError(i18n.t('MPlayer EDL export requires a known media duration.'));
+
+  const keepSegments = filterNonMarkers(segments);
+  if (keepSegments.length === 0) throw new UserFacingError(i18n.t('No segments to export.'));
+  if (keepSegments.some(({ start, end }) => !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > fileDuration)) {
+    throw new UserFacingError(i18n.t('MPlayer EDL segments must have a valid start and end within the media duration.'));
+  }
+
+  // MPlayer action 0 skips a range, so write the gaps between the ranges to keep.
+  const skipSegments = invertSegments(combineOverlappingSegments(keepSegments), true, true, fileDuration);
+  return skipSegments.map(({ start, end }) => {
+    invariant(end != null);
+    return `${start} ${end} 0\n`;
+  }).join('');
 }
 
 export async function parseEdlCmx3600(text: string, fps: number) {
@@ -216,9 +240,10 @@ export async function parseEdlCmx3600(text: string, fps: number) {
   }));
 }
 
-export async function parseEdl(text: string, fps: number) {
-  if (text.startsWith('TITLE: ')) return parseEdlCmx3600(text, fps);
-  return parseMplayerEdl(text);
+export async function parseEdl(text: string, fps: number | undefined, fileDuration?: number) {
+  if (!text.startsWith('TITLE: ')) return parseMplayerEdl(text, fileDuration);
+  invariant(fps != null, 'The loaded media has an unknown framerate');
+  return parseEdlCmx3600(text, fps);
 }
 
 export function parseCuesheet(cuesheet: ICueSheet) {

@@ -1,9 +1,11 @@
-import { it, describe, expect, test } from 'vitest';
+import { it, describe, expect, test, vi } from 'vitest';
+import i18n from 'i18next';
 
 import type { Otio } from './edlFormats';
-import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
+import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, formatMplayerEdl, parseEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
 import { readFixture, readFixtureBinary } from './test/util';
 import otioFixture from './test/fixtures/otio';
+import { UserFacingError } from '../errors';
 
 
 const expectYouTube1 = [
@@ -179,6 +181,116 @@ it('parseMplayerEdl, starting at 0', async () => {
       mplayerEdlType: '0',
     },
   }]);
+});
+
+describe('formatMplayerEdl', () => {
+  it('writes leading, internal, and trailing gaps as skip actions in seconds', () => {
+    expect(formatMplayerEdl([
+      { start: 5.25, end: 10 },
+      { start: 15, end: 25.125 },
+    ], 30)).toBe('0 5.25 0\n10 15 0\n25.125 30 0\n');
+  });
+
+  it('sorts unsorted ranges and merges overlapping and contained ranges', () => {
+    expect(formatMplayerEdl([
+      { start: 20, end: 25 },
+      { start: 8, end: 15 },
+      { start: 5, end: 10 },
+      { start: 6, end: 7 },
+    ], 30)).toBe('0 5 0\n15 20 0\n25 30 0\n');
+  });
+
+  it('does not create a gap between adjacent ranges', () => {
+    expect(formatMplayerEdl([
+      { start: 5, end: 10 },
+      { start: 10, end: 20 },
+    ], 30)).toBe('0 5 0\n20 30 0\n');
+  });
+
+  it('omits leading and trailing skips when the selection touches both media boundaries', () => {
+    expect(formatMplayerEdl([
+      { start: 0, end: 5 },
+      { start: 20, end: 30 },
+    ], 30)).toBe('5 20 0\n');
+  });
+
+  it('ignores point markers', () => {
+    expect(formatMplayerEdl([
+      { start: 7 },
+      { start: 10, end: 30 },
+    ], 30)).toBe('0 10 0\n');
+  });
+
+  it('returns no rows when the keep ranges cover the entire media', () => {
+    expect(formatMplayerEdl([{ start: 0, end: 30 }], 30)).toBe('');
+    expect(formatMplayerEdl([
+      { start: 0, end: 10 },
+      { start: 10, end: 30 },
+    ], 30)).toBe('');
+  });
+
+  it('round-trips keep ranges when the importer treats the final range as open-ended', async () => {
+    const duration = 30;
+    const keepSegments = [
+      { start: 5.25, end: 10.125 },
+      { start: 15.5, end: duration },
+    ];
+    const imported = await parseMplayerEdl(formatMplayerEdl(keepSegments, duration));
+    expect(imported.map(({ start, end }) => ({ start, end: end ?? duration }))).toStrictEqual(keepSegments);
+  });
+
+  it('reimports a trailing skip through EOF without FPS or an extra segment', async () => {
+    const duration = 30;
+    const keepSegments = [{ start: 5, end: 10 }, { start: 15, end: 25 }];
+    const edl = formatMplayerEdl(keepSegments, duration);
+    const imported = await parseEdl(edl, undefined, duration);
+    expect(imported.map(({ start, end }) => ({ start, end }))).toStrictEqual(keepSegments);
+    const withoutDuration = await parseEdl(edl, undefined);
+    expect(withoutDuration.at(-1)).toMatchObject({ start: duration, end: undefined });
+  });
+
+  it('writes the exact media duration as the end of a trailing skip', () => {
+    expect(formatMplayerEdl([{ start: 0, end: 9.125 }], 12.3456)).toBe('9.125 12.3456 0\n');
+  });
+
+  it('distinguishes a full-file skip from invalid overlapping skips', async () => {
+    const translate = vi.spyOn(i18n, 't');
+    try {
+      await expect(parseEdl('0 5 0\n5 12 0\n', undefined, 12)).rejects.toThrow(UserFacingError);
+      expect(translate).toHaveBeenLastCalledWith('The MPlayer EDL skips the entire file. There are no segments to import.');
+
+      await expect(parseEdl('0 6 0\n5 12 0\n', undefined, 12)).rejects.toThrow(UserFacingError);
+      expect(translate).toHaveBeenLastCalledWith('Invalid EDL data found');
+    } finally {
+      translate.mockRestore();
+    }
+  });
+
+  it('preserves an open-ended keep range when the final skip ends before EOF', async () => {
+    const imported = await parseEdl('0 5 0\n', undefined, 30);
+    expect(imported).toMatchObject([{ start: 5, end: undefined }]);
+  });
+
+  it.each([undefined, 0, -1, Infinity, NaN])('rejects an invalid duration (%s)', (duration) => {
+    expect(() => formatMplayerEdl([{ start: 0, end: 5 }], duration)).toThrow(UserFacingError);
+  });
+
+  it.each([
+    { start: -1, end: 5 },
+    { start: NaN, end: 5 },
+    { start: 1, end: Infinity },
+    { start: 1, end: NaN },
+    { start: 5, end: 4 },
+    { start: 5, end: 5 },
+    { start: 5, end: 31 },
+  ])('rejects an invalid keep range ($start to $end)', (segment) => {
+    expect(() => formatMplayerEdl([segment], 30)).toThrow(UserFacingError);
+  });
+
+  it('rejects empty and marker-only selections', () => {
+    expect(() => formatMplayerEdl([], 30)).toThrow(UserFacingError);
+    expect(() => formatMplayerEdl([{ start: 5 }], 30)).toThrow(UserFacingError);
+  });
 });
 
 it('parses xmeml 1', async () => {
