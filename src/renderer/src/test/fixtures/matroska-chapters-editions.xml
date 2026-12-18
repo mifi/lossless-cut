@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Chapters SYSTEM "matroskachapters.dtd">
+<Chapters>
+  <EditionEntry>
+    <EditionUID>1001</EditionUID>
+    <ChapterAtom>
+      <ChapterUID>1</ChapterUID>
+      <ChapterTimeStart>00:00:00.000000000</ChapterTimeStart>
+      <ChapterDisplay>
+        <ChapterString>Theatrical cut</ChapterString>
+        <ChapterLanguage>eng</ChapterLanguage>
+      </ChapterDisplay>
+    </ChapterAtom>
+  </EditionEntry>
+  <EditionEntry>
+    <EditionUID>1002</EditionUID>
+    <EditionFlagDefault>1</EditionFlagDefault>
+    <ChapterAtom>
+      <ChapterUID>18446744073709551615</ChapterUID>
+      <ChapterTimeStart>00:00:20.5</ChapterTimeStart>
+      <ChapterTimeEnd>00:00:25.000000000</ChapterTimeEnd>
+      <ChapterDisplay>
+        <ChapterString>2024</ChapterString>
+        <ChapterLanguage>eng</ChapterLanguage>
+      </ChapterDisplay>
+    </ChapterAtom>
+    <ChapterAtom>
+      <ChapterUID>3</ChapterUID>
+      <ChapterTimeStart>00:00:00.000000000</ChapterTimeStart>
+      <ChapterTimeEnd>00:00:05.250000000</ChapterTimeEnd>
+      <ChapterDisplay>
+        <ChapterString>Opening &amp; titles</ChapterString>
+        <ChapterLanguage>eng</ChapterLanguage>
+      </ChapterDisplay>
+      <ChapterDisplay>
+        <ChapterString>Ouverture</ChapterString>
+        <ChapterLanguage>fre</ChapterLanguage>
+      </ChapterDisplay>
+      <ChapterAtom>
+        <ChapterUID>4</ChapterUID>
+        <ChapterTimeStart>00:00:01.000000000</ChapterTimeStart>
+        <ChapterDisplay>
+          <ChapterString>Nested sub-chapter</ChapterString>
+          <ChapterLanguage>eng</ChapterLanguage>
+        </ChapterDisplay>
+      </ChapterAtom>
+    </ChapterAtom>
+    <ChapterAtom>
+      <ChapterUID>5</ChapterUID>
+      <ChapterTimeStart>00:00:08.000000000</ChapterTimeStart>
+      <ChapterFlagEnabled>0</ChapterFlagEnabled>
+      <ChapterDisplay>
+        <ChapterString>Disabled chapter</ChapterString>
+        <ChapterLanguage>eng</ChapterLanguage>
+      </ChapterDisplay>
+    </ChapterAtom>
+    <ChapterAtom>
+      <ChapterUID>6</ChapterUID>
+      <ChapterTimeStart>00:00:10.000000000</ChapterTimeStart>
+    </ChapterAtom>
+  </EditionEntry>
+</Chapters>
