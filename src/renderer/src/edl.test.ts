@@ -11,4 +11,5 @@ it('parseEdlCmx3600', async () => {
   await expect(parseEdlCmx3600(await readFixture('edl/cmx3600_5994.edl'), fps)).resolves.toMatchSnapshot();
   await expect(parseEdlCmx3600(await readFixture('edl/cmx3600.edl'), fps)).resolves.toMatchSnapshot();
   await expect(parseEdlCmx3600(await readFixture('edl/pull001_201109_exr.edl'), fps)).resolves.toMatchSnapshot();
+  await expect(parseEdlCmx3600(await readFixture('edl/cmx3600_transitions.edl'), fps)).resolves.toMatchSnapshot();
 });
