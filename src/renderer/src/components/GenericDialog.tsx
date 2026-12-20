@@ -12,7 +12,8 @@ import { showItemInFolder } from '../util';
 import type { CleanupChoice, CleanupChoicesType } from '../dialogs';
 import { ListItem, Notices, OutputIncorrectSeeHelpMenu, UnorderedList, Warnings } from '../dialogs';
 import Checkbox from './Checkbox';
-import { saveColor, warningColor } from '../colors';
+import { dangerColor, saveColor, warningColor } from '../colors';
+import { parseShiftValue } from '../util/duration';
 
 
 export interface GenericDialogParams {
@@ -307,38 +308,27 @@ export function useDialog() {
       const { onOpenChange } = useGenericDialogContext();
       const [startValue, setStartValue] = useState('');
       const [endValue, setEndValue] = useState('');
-
-      const parseValue = useCallback((value: string) => {
-        let parseableValue = value.trim();
-        if (!parseableValue) return undefined;
-        let sign = 1;
-        if (parseableValue.startsWith('-')) {
-          sign = -1;
-          parseableValue = parseableValue.slice(1);
-        }
-
-        const duration = parseTimecode(parseableValue);
-        invariant(duration != null);
-        if (duration === 0) return undefined;
-        return duration * sign;
-      }, []);
+      const [error, setError] = useState<string | undefined>();
 
       const handleSubmit = useCallback<SubmitEventHandler<HTMLFormElement>>((e) => {
         e.preventDefault();
-        try {
-          const start = parseValue(startValue);
-          const end = parseValue(endValue);
-          // require at least one of them to be set
-          invariant(start != null || end != null);
-          const out: { startShift?: number, endShift?: number } = {};
-          if (start != null) out.startShift = start;
-          if (end != null) out.endShift = end;
-          resolve(out);
-          onOpenChange(false);
-        } catch (err) {
-          console.warn(err);
+        const start = parseShiftValue(startValue, parseTimecode);
+        const end = parseShiftValue(endValue, parseTimecode);
+        if (!start.ok || !end.ok) {
+          setError(t('Invalid timecode format'));
+          return;
         }
-      }, [parseValue, startValue, endValue, onOpenChange]);
+        if (start.value == null && end.value == null) {
+          setError(t('Invalid input'));
+          return;
+        }
+        setError(undefined);
+        const out: { startShift?: number, endShift?: number } = {};
+        if (start.value != null) out.startShift = start.value;
+        if (end.value != null) out.endShift = end.value;
+        resolve(out);
+        onOpenChange(false);
+      }, [startValue, endValue, onOpenChange]);
 
       return (
         <Dialog.Content aria-describedby={undefined} style={{ width: '50vw' }}>
@@ -350,13 +340,19 @@ export function useDialog() {
             {/* eslint-disable-next-line jsx-a11y/label-has-associated-control */}
             <label style={{ display: 'block', marginBottom: '.3em' }}>
               {t('Shift start by')}<br />
-              <TextField.Root value={startValue} placeholder={inputPlaceholder} onChange={(e) => setStartValue(e.target.value)} />
+              <TextField.Root value={startValue} placeholder={inputPlaceholder} onChange={(e) => { setStartValue(e.target.value); setError(undefined); }} />
             </label>
             {/* eslint-disable-next-line jsx-a11y/label-has-associated-control */}
             <label style={{ display: 'block', marginBottom: '.3em' }}>
               {t('Shift end by')}<br />
-              <TextField.Root value={endValue} placeholder={inputPlaceholder} onChange={(e) => setEndValue(e.target.value)} />
+              <TextField.Root value={endValue} placeholder={inputPlaceholder} onChange={(e) => { setEndValue(e.target.value); setError(undefined); }} />
             </label>
+
+            {error != null && (
+              <div style={{ color: dangerColor, fontWeight: 'bold' }}>
+                {error}
+              </div>
+            )}
 
             <Dialog.ButtonRow>
               <Dialog.Close asChild>
