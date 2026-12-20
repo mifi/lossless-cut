@@ -46,7 +46,7 @@ export function formatDuration({ seconds: totalSecondsIn, fileNameFriendly, show
   return `${sign}${hoursPart}${minutesPadded}${delim}${secondsPadded}${fraction}`;
 }
 
-const durationRegex = /^(-?)(?:(?:(\d+):)?(\d{1,2}):)?(\d+(?:[,.]\d+)?)$/;
+const durationRegex = /^(-?)(?:(?:(?:(\d+):)?(\d{1,2}):)?(\d+(?:[,.]\d+)?)|([,.]\d+))$/;
 
 export const isExactTimecodeMatch = (str: string, parseTimecode: ParseTimecode, formatTimecode: FormatTimecode) => {
   const seconds = parseTimecode(str);
@@ -59,11 +59,11 @@ export function parseDuration(str: string, fps?: number) {
 
   if (!match) return undefined;
 
-  const [, sign, hourStr, minStr, secStrRaw] = match;
+  const [, sign, hourStr, minStr, secStrRaw, fracOnlyRaw] = match;
   const hour = hourStr != null ? parseInt(hourStr, 10) : 0;
   const min = minStr != null ? parseInt(minStr, 10) : 0;
 
-  const secWithFraction = secStrRaw!.replace(',', '.');
+  const secWithFraction = (secStrRaw ?? fracOnlyRaw)!.replace(',', '.');
 
   if (min > 59) return undefined;
 
@@ -72,7 +72,7 @@ export function parseDuration(str: string, fps?: number) {
     time = ((hour * 60) + min) * 60 + parseFloat(secWithFraction);
   } else {
     const [secStr, framesStr] = secWithFraction.split('.', 2);
-    const wholeSeconds = ((hour * 60) + min) * 60 + parseInt(secStr!, 10);
+    const wholeSeconds = ((hour * 60) + min) * 60 + (secStr ? parseInt(secStr, 10) : 0);
     const frames = framesStr != null ? parseInt(framesStr, 10) : 0;
     // inverse of formatDuration (which floors the frame remainder), needed for non-integer fps like 29.97
     time = Math.max(0, Math.ceil(wholeSeconds * fps + frames - 1e-6)) / fps;
@@ -81,4 +81,22 @@ export function parseDuration(str: string, fps?: number) {
   if (sign === '-') time *= -1;
 
   return time;
+}
+
+export function parseShiftValue(value: string, parseTimecode: ParseTimecode): { ok: true, value: number | undefined } | { ok: false } {
+  let parseableValue = value.trim();
+  if (!parseableValue) return { ok: true, value: undefined };
+
+  let sign = 1;
+  if (parseableValue.startsWith('-')) {
+    sign = -1;
+    parseableValue = parseableValue.slice(1);
+  } else if (parseableValue.startsWith('+')) {
+    parseableValue = parseableValue.slice(1);
+  }
+
+  const duration = parseTimecode(parseableValue);
+  if (duration == null || !Number.isFinite(duration) || duration < 0) return { ok: false };
+  if (duration === 0) return { ok: true, value: undefined };
+  return { ok: true, value: duration * sign };
 }
