@@ -101,7 +101,7 @@ cat dist/mas-dev-arm64/LosslessCut.app/Contents/Info.plist
 ```
 Look for the key `LSMinimumSystemVersion`.
 
-`LSMinimumSystemVersion` can be overridden in `electron-builder` by [`mac.minimumSystemVersion`](https://www.electron.build/configuration/mac.html)
+`LSMinimumSystemVersion` can be overridden in `electron-builder` by [`mac.minimumSystemVersion`](https://www.electron.build/v26/docs/api/app-builder-lib.interface.macconfiguration/#minimumsystemversion)
 
 See also `MACOSX_DEPLOYMENT_TARGET` in [ffmpeg-build-script](https://github.com/mifi/ffmpeg-build-script/blob/master/build-ffmpeg).
 
