@@ -1,7 +1,7 @@
 import { it, describe, expect, test } from 'vitest';
 
 import type { Otio } from './edlFormats';
-import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
+import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, parseTsv, formatTsvHuman, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
 import { readFixture, readFixtureBinary } from './test/util';
 import otioFixture from './test/fixtures/otio';
 
@@ -260,6 +260,29 @@ it('parses csv with frames', () => {
     getFrameCount: (sec) => getFrameCountRaw(fps, sec),
   });
   expect(formatted).toBe(`${['Start', 'End', 'Name'].join(',')}\n${csvFramesStr}`);
+});
+
+it('imports exported TSV timestamps, quoted labels, tags and markers', () => {
+  const segments = [
+    { start: 1.234, end: 3.456, name: 'A, "B"\t三', tags: { group: '一' } },
+    { start: 3661.125, end: undefined, name: '', tags: {} },
+  ];
+
+  expect(parseTsv(formatTsvHuman(segments))).toStrictEqual(segments);
+});
+
+it('keeps empty edge columns in a headerless TSV with a BOM', () => {
+  expect(parseTsv('\uFEFF\t00:00:02.500\tIntro\r\n00:00:03.001\t\t')).toStrictEqual([
+    { start: 0, end: 2.5, name: 'Intro' },
+    { start: 3.001, end: undefined, name: '' },
+  ]);
+});
+
+it('keeps fractional seconds in TSV input and rejects non-time values', () => {
+  expect(parseTsv('0.12345\t1.23456\tHi')).toStrictEqual([{ start: 0.12345, end: 1.23456, name: 'Hi' }]);
+  expect(() => parseTsv('invalid\t2\tHi')).toThrow();
+  expect(() => parseTsv('1 2\t34\tHi')).toThrow();
+  expect(() => parseTsv('0\t"1\n2"\tHi')).toThrow();
 });
 
 const csvTimestampStr = `\
