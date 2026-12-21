@@ -91,6 +91,12 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
               },
             },
             {
+              label: esc(t('Timestamps (TSV/TXT)')),
+              click() {
+                mainWindow.webContents.send('importEdlFile', 'tsv-human');
+              },
+            },
+            {
               label: esc(t('Cutlist')),
               click() {
                 mainWindow.webContents.send('importEdlFile', 'cutlist');
