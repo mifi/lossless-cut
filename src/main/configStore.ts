@@ -169,6 +169,7 @@ const defaults: Config = {
   cutToAdjustmentFrames: 0,
   invertTimelineScroll: undefined,
   storeWindowBounds: true,
+  focusSegmentWhilePlaying: false,
   waveformMode: undefined,
   thumbnailsEnabled: false,
   keyframesEnabled: true,

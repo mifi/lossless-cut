@@ -36,6 +36,7 @@ Lossless cuts can only start at a keyframe, so a cut starts at the keyframe befo
 - Turn segments into chapters in an otherwise unmodified file ("Segments to chapters" export mode)
 - Segments are saved per file in a project file (`.llc`)
 - Undo/redo of segment changes
+- Optionally focus the segment at the cursor automatically while playing
 
 ## Merging
 
