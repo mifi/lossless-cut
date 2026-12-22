@@ -9,7 +9,8 @@ import otioFixture from './test/fixtures/otio';
 const expectYouTube1 = [
   { start: 0, end: 1, name: '00:01 Test 1' },
   { start: 1, end: 2, name: '"Test 2":' },
-  { start: 2, end: 4, name: '00:57 double' },
+  { start: 2, end: 3, name: '00:57 double' },
+  { start: 3, end: 4, name: '' },
   { start: 4, end: 5, name: '' },
   { start: 5, end: 6, name: '' },
   { start: 6, end: 6.01, name: '6 label' },
@@ -77,6 +78,27 @@ describe('parseYouTube', () => {
   });
 });
 
+it('keeps unnamed segments when formatYouTube output is parsed again', () => {
+  const str = formatYouTube([
+    { start: 0, name: 'Intro' },
+    { start: 1 },
+    { start: 3, name: 'End' },
+    { start: 3661, name: '' },
+  ]);
+  expect(parseYouTube(str)).toStrictEqual([
+    { start: 0, end: 1, name: 'Intro' },
+    { start: 1, end: 3, name: '' },
+    { start: 3, end: 3661, name: 'End' },
+    { start: 3661, end: undefined, name: '' },
+  ]);
+});
+
+it('does not treat text that ends with a number as an unnamed chapter', () => {
+  expect(parseYouTube('Top 10\nChapter 2\n0:05 First')).toStrictEqual([
+    { start: 5, end: undefined, name: 'First' },
+  ]);
+});
+
 it('formatYouTube', () => {
   expect(formatYouTube([
     { start: 1, name: 'Label 🎉' },
@@ -99,6 +121,7 @@ it('formatYouTube 2', () => {
     '0:00 00:01 Test 1',
     '0:01 "Test 2":',
     '0:02 00:57 double',
+    '0:03',
     '0:04',
     '0:05',
     '0:06 6 label',
