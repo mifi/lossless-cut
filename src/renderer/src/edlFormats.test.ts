@@ -422,3 +422,17 @@ test('parseDjiGps2', () => {
 test('otio', () => {
   expect(parseOtio(otioFixture satisfies Otio)).toMatchSnapshot();
 });
+
+// https://github.com/mifi/lossless-cut/issues/3408
+it('parses srt cues that have positioning coordinates on the timing line', () => {
+  const srt = [
+    '1', '00:00:00,400 --> 00:00:00,800', 'Opening', '',
+    '2', '00:00:01,200 --> 00:00:01,800 X1:004 X2:060 Y1:004 Y2:028', 'Middle', '',
+    '3', '00:00:02,400 --> 00:00:03,000', 'Closing', '',
+  ].join('\r\n');
+  expect(parseSrtToSegments(srt)).toStrictEqual([
+    { start: 0.4, end: 0.8, name: 'Opening', tags: { index: '1' } },
+    { start: 1.2, end: 1.8, name: 'Middle', tags: { index: '2' } },
+    { start: 2.4, end: 3, name: 'Closing', tags: { index: '3' } },
+  ]);
+});
