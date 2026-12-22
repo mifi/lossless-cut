@@ -53,6 +53,13 @@ export const isExactTimecodeMatch = (str: string, parseTimecode: ParseTimecode, 
   return seconds != null && Number.isFinite(seconds) && formatTimecode({ seconds }) === str;
 };
 
+// Unlike parseFloat, this rejects input that merely starts with a number (e.g. `1,500` or `00:00:03.000`)
+export function parseSeconds(str: string) {
+  const trimmed = str.trim();
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(trimmed)) return undefined;
+  return parseFloat(trimmed);
+}
+
 // See also parseYoutube
 export function parseDuration(str: string, fps?: number) {
   const match = durationRegex.exec(str.replaceAll(/\s/g, ''));
