@@ -749,7 +749,7 @@ const KeyboardShortcuts = memo(({
         category: otherCategory,
       },
       quit: {
-        name: t('Quit LosslessCut'),
+        name: t('Quit OffKut'),
         category: otherCategory,
       },
     };

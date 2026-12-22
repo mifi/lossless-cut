@@ -169,7 +169,7 @@ export async function askForEdlImport({ type, fps, fileDuration, defaultPath }: 
   else if (type === 'edl') filters = [{ name: i18n.t('EDL'), extensions: ['*'] }];
   else if (type === 'dv-analyzer-summary-txt') filters = [{ name: i18n.t('DV Analyzer Summary.txt'), extensions: ['txt'] }];
   else if (type === 'srt') filters = [{ name: i18n.t('Subtitles (SRT)'), extensions: ['srt'] }];
-  else if (type === 'llc') filters = [{ name: i18n.t('LosslessCut project'), extensions: ['llc'] }];
+  else if (type === 'llc') filters = [{ name: i18n.t('OffKut project'), extensions: ['llc'] }];
 
   const { canceled, filePaths } = await showOpenDialog({
     properties: ['openFile'],
@@ -213,7 +213,7 @@ export async function exportEdlFile({ type, cutSegments, customOutDir, filePath,
     }
     case 'llc': {
       ext = 'llc';
-      filters = [{ name: i18n.t('LosslessCut project'), extensions: [ext, 'llc'] }];
+      filters = [{ name: i18n.t('OffKut project'), extensions: [ext, 'llc'] }];
       break;
     }
   }

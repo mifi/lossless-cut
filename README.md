@@ -1,3 +1,7 @@
+This fork is modified for specific media processing workflows at OffKai Expo.
+
+<hr>
+
 <div align="center">
 	<br>
   <p><a href="https://losslesscut.app/"><img src="src/renderer/src/icon.svg" width="120" alt="LosslessCut" /></a></p>

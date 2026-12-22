@@ -1,7 +1,7 @@
 {
-  "name": "lossless-cut",
-  "productName": "LosslessCut",
-  "desktopName": "losslesscut.desktop",
+  "name": "offkut",
+  "productName": "OffKut",
+  "desktopName": "offkut.desktop",
   "description": "The swiss army knife of lossless video/audio editing",
   "copyright": "Copyright © 2026 ${author}",
   "version": "3.70.3",
@@ -27,7 +27,7 @@
     "pack-mas-dev": "yarn build && electron-builder --mac mas-dev -c.mas.provisioningProfile=LosslessCut_Dev.provisionprofile -c.mas.identity='Mikael Finstad (JH4PH8B3C8)'",
     "pack-win": "yarn build && electron-builder --win zip --x64",
     "postinstall": "electron-builder install-app-deps",
-    "version": "node script/postversion.ts && git add no.mifi.losslesscut.appdata.xml",
+    "version": "node script/postversion.ts && git add com.offkaiexpo.offkut.appdata.xml",
     "pack-linux": "yarn build && electron-builder --linux",
     "scan-i18n": "i18next-cli -c i18next.config.scan.ts extract",
     "generate-icon": "mkdirp icon-build build-resources/appx && node script/generateIcon.ts",
@@ -44,7 +44,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/mifi/lossless-cut.git"
+    "url": "https://github.com/OffKai/lossless-cut.git"
   },
   "license": "GPL-2.0-only",
   "devDependencies": {
@@ -174,7 +174,7 @@
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true
     },
-    "appId": "no.mifi.losslesscut",
+    "appId": "com.offkaiexpo.offkut",
     "afterPack": "./script/afterPack.ts",
     "artifactName": "${productName}-${os}-${arch}.${ext}",
     "extraResources": [
@@ -186,7 +186,7 @@
     "mac": {
       "hardenedRuntime": true,
       "notarize": true,
-      "appId": "no.mifi.losslesscut-mac",
+      "appId": "com.offkaiexpo.offkut-mac",
       "category": "public.app-category.productivity",
       "target": [
         {
@@ -310,8 +310,8 @@
           "ext": [
             "llc"
           ],
-          "name": "LosslessCut project",
-          "description": "LosslessCut project",
+          "name": "OffKut project",
+          "description": "OffKut project",
           "role": "Editor"
         }
       ],
@@ -319,8 +319,8 @@
         "ITSAppUsesNonExemptEncryption": false,
         "UTExportedTypeDeclarations": [
           {
-            "UTTypeIdentifier": "no.mifi.losslesscut.project",
-            "UTTypeDescription": "LosslessCut project",
+            "UTTypeIdentifier": "com.offkaiexpo.offkut.project",
+            "UTTypeDescription": "OffKut project",
             "UTTypeConformsTo": [
               "public.plain-text"
             ],
@@ -456,21 +456,21 @@
           "ext": [
             "llc"
           ],
-          "name": "LosslessCut project",
-          "description": "LosslessCut project",
+          "name": "OffKut project",
+          "description": "OffKut project",
           "role": "Editor"
         }
       ]
     },
     "appx": {
       "artifactName": "${productName}-${os}-${arch}-DONT-USE-THIS-FILE.${ext}",
-      "applicationId": "LosslessCut",
-      "identityName": "57275mifi.no.LosslessCut",
+      "applicationId": "OffKut",
+      "identityName": "57275com.offkaiexpo.OffKut",
       "publisher": "CN=2C479316-22A8-4D63-BC38-F0FB9AB0B974",
-      "publisherDisplayName": "mifi.no"
+      "publisherDisplayName": "com.offkaiexpo"
     },
     "linux": {
-      "executableName": "losslesscut",
+      "executableName": "offkut",
       "extraResources": [
         {
           "from": "ffmpeg/linux-${arch}/lib",
