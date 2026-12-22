@@ -321,6 +321,10 @@ export function parseYouTube(str: string) {
 
     const { time, rest } = timeParsed;
 
+    // `formatYouTube` writes a segment without a name as only a timestamp.
+    // Require a colon, so that text ending with a number (e.g. "Top 10") is not seen as a chapter
+    if (rest === '' && /^\s*(?:\d+:)?\d{1,2}:\d+(?:\.\d{1,3})?$/.test(lineStr)) return { time, name: '' };
+
     const nameMatch = /^[\s-]+([^\n]*)$/.exec(rest);
     if (!nameMatch) return undefined;
 
