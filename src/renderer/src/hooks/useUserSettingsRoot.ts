@@ -195,6 +195,8 @@ export default function useUserSettingsRoot() {
   useEffect(() => safeSetConfig({ cutToAdjustmentFrames }), [cutToAdjustmentFrames]);
   const [storeWindowBounds, setStoreWindowBounds] = useState(safeGetConfigInitial('storeWindowBounds'));
   useEffect(() => safeSetConfig({ storeWindowBounds }), [storeWindowBounds]);
+  const [focusSegmentWhilePlaying, setFocusSegmentWhilePlaying] = useState(safeGetConfigInitial('focusSegmentWhilePlaying'));
+  useEffect(() => safeSetConfig({ focusSegmentWhilePlaying }), [focusSegmentWhilePlaying]);
   const [waveformMode, setWaveformMode] = useState(safeGetConfigInitial('waveformMode'));
   useEffect(() => safeSetConfig({ waveformMode }), [waveformMode]);
   const [thumbnailsEnabled, setThumbnailsEnabled] = useState(safeGetConfigInitial('thumbnailsEnabled'));
@@ -325,6 +327,7 @@ export default function useUserSettingsRoot() {
     cutFromAdjustmentFrames,
     cutToAdjustmentFrames,
     storeWindowBounds,
+    focusSegmentWhilePlaying,
     waveformMode,
     thumbnailsEnabled,
     keyframesEnabled,
@@ -410,6 +413,7 @@ export default function useUserSettingsRoot() {
     setCutFromAdjustmentFrames,
     setCutToAdjustmentFrames,
     setStoreWindowBounds,
+    setFocusSegmentWhilePlaying,
     setWaveformMode,
     setThumbnailsEnabled,
     setKeyframesEnabled,

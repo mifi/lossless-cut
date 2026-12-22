@@ -98,6 +98,7 @@ export const configSchema = z.object({
   safeOutputFileName: z.boolean(),
   windowBounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number(), isMaximized: z.boolean().exactOptional() }).or(z.undefined()),
   storeWindowBounds: z.boolean(),
+  focusSegmentWhilePlaying: z.boolean(),
   enableAutoHtml5ify: z.boolean(),
   keyBindings: keyBindingSchema.array(),
   customFfPath: z.string().or(z.undefined()),
