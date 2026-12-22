@@ -6,7 +6,7 @@ import type { FormatTimecode, ParseTimecode } from '../types';
 import { getFrameCountRaw } from '../edlFormats';
 import { getFrameDuration } from '../util';
 import type { TimecodeFormat } from '../../../common/types';
-import { formatDuration, parseDuration } from '../util/duration';
+import { formatDuration, parseDuration, parseSeconds } from '../util/duration';
 import type { ShowGenericDialog } from '../components/GenericDialog';
 import { useGenericDialogContext } from '../components/GenericDialog';
 import * as Dialog from '../components/Dialog';
@@ -46,7 +46,7 @@ export default ({ detectedFps, timecodeFormat, showGenericDialog }: {
       return frameCountToDuration(parsed);
     }
     if (timecodeFormat === 'seconds') {
-      return parseFloat(val);
+      return parseSeconds(val);
     }
     if (timecodeFormat === 'timecodeWithFramesFraction') {
       return parseDuration(val, detectedFps);

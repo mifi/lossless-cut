@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 
-import { formatDuration, isExactTimecodeMatch, parseDuration } from './duration';
+import { formatDuration, isExactTimecodeMatch, parseDuration, parseSeconds } from './duration';
 
 it('should format duration properly', () => {
   expect(formatDuration({ seconds: 1.5, fps: 30 })).toBe('00:00:01.15');
@@ -107,4 +107,15 @@ it.each([24, 25, 30, 60, 24000 / 1001, 30000 / 1001, 48000 / 1001, 60000 / 1001]
     if (roundTripped !== formatted) mismatches.push(`${formatted} -> ${roundTripped}`);
   }
   expect(mismatches).toStrictEqual([]);
+});
+
+// https://github.com/mifi/lossless-cut/issues/3391
+it('parses a plain number of seconds and rejects anything else', () => {
+  expect(parseSeconds('3')).toBe(3);
+  expect(parseSeconds(' 2.500 ')).toBe(2.5);
+  expect(parseSeconds('-1.5')).toBe(-1.5);
+  expect(parseSeconds('1,500')).toBeUndefined();
+  expect(parseSeconds('00:00:03.000')).toBeUndefined();
+  expect(parseSeconds('2s')).toBeUndefined();
+  expect(parseSeconds('')).toBeUndefined();
 });
