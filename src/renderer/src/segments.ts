@@ -2,6 +2,7 @@ import { nanoid } from 'nanoid';
 import sortBy from 'lodash/sortBy';
 import minBy from 'lodash/minBy';
 import maxBy from 'lodash/maxBy';
+import isEqual from 'lodash/isEqual';
 import invariant from 'tiny-invariant';
 
 import type { DefiniteSegmentBase, PlaybackMode, SegmentBase, SegmentTags, SegmentToExport, StateSegment } from './types';
@@ -42,6 +43,22 @@ export const mapSaveableSegments = (segments: StateSegment[]) => segments.map(({
 }) => ({
   start, end, name, tags, selected,
 }));
+
+// Which segments to auto save to the project file, or `undefined` if there's nothing to save.
+// `lastSavedSegments` is what was last saved for the same project file since the media file was opened.
+export function getSegmentsToAutoSave(segments: StateSegment[], lastSavedSegments: StateSegment[] | undefined) {
+  const [firstSegment] = segments;
+  // no segments yet, or only the initial segment (and not deselected): https://github.com/mifi/lossless-cut/issues/2745#issuecomment-3979480707
+  const isEmpty = firstSegment == null || (firstSegment.initial && firstSegment.selected);
+
+  // Don't create a project file if there are no segments yet
+  if (isEmpty && lastSavedSegments == null) return undefined;
+
+  // but if all segments were deleted, save that, or else they would come back when reopening the file
+  const segmentsToSave = isEmpty ? [] : segments;
+  if (lastSavedSegments != null && isEqual(mapSaveableSegments(lastSavedSegments), mapSaveableSegments(segmentsToSave))) return undefined;
+  return segmentsToSave;
+}
 
 // in the past we had non-string tags
 export const getSegmentTags = (segment: { tags?: SegmentTags | undefined }) => (

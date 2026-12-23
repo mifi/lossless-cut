@@ -1,6 +1,6 @@
 import { test, it, expect, describe } from 'vitest';
 
-import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments } from './segments';
+import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments, createSegment, addSegmentColorIndex, getSegmentsToAutoSave } from './segments';
 
 it('converts segments to chapters with gaps', () => {
   expect(convertSegmentsToChaptersWithGaps([
@@ -243,5 +243,35 @@ describe('combineOverlappingSegments', () => {
     ];
 
     expect(combineOverlappingSegments(segments)).toMatchSnapshot();
+  });
+});
+
+describe('getSegmentsToAutoSave', () => {
+  const makeSegment = (props: Parameters<typeof createSegment>[0]) => addSegmentColorIndex(createSegment(props), 0);
+  const segment = makeSegment({ start: 1, end: 2, name: 'label' });
+  const initialSegment = makeSegment({ start: 0, end: 10, initial: true });
+
+  it('does not create a project before there are any segments', () => {
+    expect(getSegmentsToAutoSave([], undefined)).toBeUndefined();
+    expect(getSegmentsToAutoSave([initialSegment], undefined)).toBeUndefined();
+  });
+
+  it('saves new and changed segments, but not unchanged ones', () => {
+    expect(getSegmentsToAutoSave([segment], undefined)).toStrictEqual([segment]);
+    expect(getSegmentsToAutoSave([{ ...segment, name: 'new' }], [segment])).toStrictEqual([{ ...segment, name: 'new' }]);
+    expect(getSegmentsToAutoSave([{ ...segment }], [segment])).toBeUndefined();
+  });
+
+  it('saves a deselected initial segment', () => {
+    const deselected = { ...initialSegment, selected: false };
+    expect(getSegmentsToAutoSave([deselected], undefined)).toStrictEqual([deselected]);
+  });
+
+  // https://github.com/mifi/lossless-cut/issues/1294
+  it('saves an empty project once after all segments were deleted', () => {
+    expect(getSegmentsToAutoSave([], [segment])).toStrictEqual([]);
+    expect(getSegmentsToAutoSave([initialSegment], [segment])).toStrictEqual([]);
+    expect(getSegmentsToAutoSave([], [])).toBeUndefined();
+    expect(getSegmentsToAutoSave([segment], [])).toStrictEqual([segment]);
   });
 });
