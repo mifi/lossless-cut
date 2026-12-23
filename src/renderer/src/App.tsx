@@ -275,13 +275,16 @@ function App() {
     }
   }, [hideAllNotifications]);
 
+  const { highlightWindowWhenFinished } = allUserSettings.settings;
+
   const showOsNotification = useCallback((text: string) => {
+    if (highlightWindowWhenFinished) mainApi.highlightWindow();
     if (hideOsNotifications == null) {
       // on Linux app name is not shown in notification, see https://github.com/mifi/lossless-cut/issues/2794
       if (isLinux) mainApi.sendOsNotification({ title: appName, body: text });
       else mainApi.sendOsNotification({ title: text });
     }
-  }, [hideOsNotifications]);
+  }, [hideOsNotifications, highlightWindowWhenFinished]);
 
   const toggleExportConfirmEnabled = useCallback(() => setExportConfirmEnabled((v) => {
     const newVal = !v;

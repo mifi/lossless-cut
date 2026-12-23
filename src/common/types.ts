@@ -79,6 +79,7 @@ export const configSchema = z.object({
   avoidNegativeTs: avoidNegativeTsSchema,
   hideNotifications: z.literal('all').or(z.undefined()),
   hideOsNotifications: z.literal('all').or(z.undefined()),
+  highlightWindowWhenFinished: z.boolean(),
   autoLoadTimecode: z.boolean(),
   segmentsToChapters: z.boolean(),
   simpleMode: z.boolean(),
