@@ -1,6 +1,6 @@
 import { test, it, expect, describe } from 'vitest';
 
-import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments } from './segments';
+import { buildChaptersFromSegmentDurations, convertSegmentsToChaptersWithGaps, getKeyframePreRollOffset, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments } from './segments';
 
 it('converts segments to chapters with gaps', () => {
   expect(convertSegmentsToChaptersWithGaps([
@@ -243,5 +243,75 @@ describe('combineOverlappingSegments', () => {
     ];
 
     expect(combineOverlappingSegments(segments)).toMatchSnapshot();
+  });
+});
+
+describe('getKeyframePreRollOffset', () => {
+  it('returns the leading pre-roll when the keyframe precedes the cut point', () => {
+    expect(getKeyframePreRollOffset({ desiredCutFrom: 12, keyframeTime: 10 })).toBe(2);
+    expect(getKeyframePreRollOffset({ desiredCutFrom: 10, keyframeTime: 10 })).toBe(0);
+  });
+
+  it('clamps to zero when the keyframe is missing, non-finite, or after the cut point', () => {
+    expect(getKeyframePreRollOffset({ desiredCutFrom: 14.95, keyframeTime: 15 })).toBe(0);
+    expect(getKeyframePreRollOffset({ desiredCutFrom: 12, keyframeTime: undefined })).toBe(0);
+    expect(getKeyframePreRollOffset({ desiredCutFrom: 12, keyframeTime: NaN })).toBe(0);
+  });
+});
+
+describe('buildChaptersFromSegmentDurations', () => {
+  it('builds contiguous chapters from durations when no offsets are provided', () => {
+    expect(buildChaptersFromSegmentDurations({
+      durations: [10, 15, 20],
+      defaultChapterNames: ['Ch 1', 'Ch 2', 'Ch 3'],
+    })).toStrictEqual([
+      { start: 0, end: 10, name: 'Ch 1' },
+      { start: 10, end: 25, name: 'Ch 2' },
+      { start: 25, end: 45, name: 'Ch 3' },
+    ]);
+  });
+
+  it('shifts subsequent chapters past leading keyframe pre-roll without gaps (#2646)', () => {
+    expect(buildChaptersFromSegmentDurations({
+      durations: [12.08, 14.2],
+      defaultChapterNames: ['Ch 1-2', 'Ch 3-4'],
+      segmentStartOffsets: [0, 2],
+    })).toStrictEqual([
+      { start: 0, end: 14.08, name: 'Ch 1-2' },
+      { start: 14.08, end: 26.28, name: 'Ch 3-4' },
+    ]);
+  });
+
+  it('handles multiple segments with different pre-roll offsets', () => {
+    const chapters = buildChaptersFromSegmentDurations({
+      durations: [6.12, 7.16, 8.24],
+      defaultChapterNames: ['Seg 1', 'Seg 2', 'Seg 3'],
+      segmentStartOffsets: [0, 1, 2],
+    });
+    expect(chapters).toHaveLength(3);
+    expect(chapters[0]?.name).toBe('Seg 1');
+    expect(chapters[0]?.start).toBeCloseTo(0, 6);
+    expect(chapters[0]?.end).toBeCloseTo(7.12, 6);
+    expect(chapters[1]?.name).toBe('Seg 2');
+    expect(chapters[1]?.start).toBeCloseTo(7.12, 6);
+    expect(chapters[1]?.end).toBeCloseTo(15.28, 6);
+    expect(chapters[2]?.name).toBe('Seg 3');
+    expect(chapters[2]?.start).toBeCloseTo(15.28, 6);
+    expect(chapters[2]?.end).toBeCloseTo(21.52, 6);
+    expect(chapters[0]?.end).toBe(chapters[1]?.start);
+    expect(chapters[1]?.end).toBe(chapters[2]?.start);
+  });
+
+  it('keeps the first chapter anchored at zero and ignores invalid or overflowing offsets', () => {
+    expect(buildChaptersFromSegmentDurations({
+      durations: [10, 12, 5, 8],
+      defaultChapterNames: ['A', 'B', 'C', 'D'],
+      segmentStartOffsets: [3, -1, 5, Infinity],
+    })).toStrictEqual([
+      { start: 0, end: 10, name: 'A' },
+      { start: 10, end: 22, name: 'B' },
+      { start: 22, end: 27, name: 'C' },
+      { start: 27, end: 35, name: 'D' },
+    ]);
   });
 });
