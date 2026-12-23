@@ -111,6 +111,8 @@ export default function useUserSettingsRoot() {
   useEffect(() => safeSetConfig({ hideNotifications }), [hideNotifications]);
   const [hideOsNotifications, setHideOsNotifications] = useState(safeGetConfigInitial('hideOsNotifications'));
   useEffect(() => safeSetConfig({ hideOsNotifications }), [hideOsNotifications]);
+  const [highlightWindowWhenFinished, setHighlightWindowWhenFinished] = useState(safeGetConfigInitial('highlightWindowWhenFinished'));
+  useEffect(() => safeSetConfig({ highlightWindowWhenFinished }), [highlightWindowWhenFinished]);
   const [autoLoadTimecode, setAutoLoadTimecode] = useState(safeGetConfigInitial('autoLoadTimecode'));
   useEffect(() => safeSetConfig({ autoLoadTimecode }), [autoLoadTimecode]);
   const [autoDeleteMergedSegments, setAutoDeleteMergedSegments] = useState(safeGetConfigInitial('autoDeleteMergedSegments'));
@@ -284,6 +286,7 @@ export default function useUserSettingsRoot() {
     ffmpegExperimental,
     hideNotifications,
     hideOsNotifications,
+    highlightWindowWhenFinished,
     autoLoadTimecode,
     autoDeleteMergedSegments,
     exportConfirmEnabled,
@@ -366,6 +369,7 @@ export default function useUserSettingsRoot() {
     setFfmpegExperimental,
     setHideNotifications,
     setHideOsNotifications,
+    setHighlightWindowWhenFinished,
     setAutoLoadTimecode,
     setAutoDeleteMergedSegments,
     setExportConfirmEnabled,
