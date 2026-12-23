@@ -10,7 +10,7 @@ import z from 'zod';
 import { pcmAudioCodecs, isMov } from './util/streams';
 import { getReadIntervalsArgs, parseFfprobePackets, parseStartTime } from './util/frames';
 import { decodeText, isExecaError, safeCreateBlob } from './util';
-import { isDurationValid } from './segments';
+import { buildChaptersFromSegmentDurations, isDurationValid } from './segments';
 import type { FFprobeChapter, FFprobeFormat, FFprobeProbeResult, FFprobeStream } from '../../common/ffprobe';
 import { parseSrt, parseSrtToSegments } from './edlFormats';
 import { UnsupportedFileError, UserFacingError } from '../errors';
@@ -561,15 +561,24 @@ export const getExperimentalArgs = (ffmpegExperimental: boolean) => (ffmpegExper
 
 export const getVideoTimescaleArgs = (videoTimebase: number | undefined) => (videoTimebase != null ? ['-video_track_timescale', String(videoTimebase)] : []);
 
-export async function createChaptersFromSegments({ paths, defaultChapterNames, useFileChapters }: {
+export async function createChaptersFromSegments({ paths, defaultChapterNames, useFileChapters, segmentStartOffsets }: {
   paths: string[],
   defaultChapterNames?: (string | undefined)[] | undefined,
-  useFileChapters?: boolean,
+  useFileChapters?: boolean | undefined,
+  segmentStartOffsets?: (number | undefined)[] | undefined,
 }) {
   if (defaultChapterNames == null) return undefined;
 
   try {
     const filesMeta = await pMap(paths, async (path) => readFileFfprobeMeta(path), { concurrency: 3 });
+
+    if (!useFileChapters) {
+      return buildChaptersFromSegmentDurations({
+        durations: filesMeta.map((meta) => parseFfprobeDuration(meta.format.duration) ?? 0),
+        defaultChapterNames,
+        segmentStartOffsets,
+      });
+    }
 
     let timeAt = 0;
 
@@ -579,7 +588,7 @@ export async function createChaptersFromSegments({ paths, defaultChapterNames, u
 
       try {
         // if the file has chapters, use it (but only when not cutting)
-        if (useFileChapters && meta.chapters.length > 0) {
+        if (meta.chapters.length > 0) {
           return meta.chapters.map((ch) => {
             const start = parseFloat(ch.start_time);
             const end = parseFloat(ch.end_time);

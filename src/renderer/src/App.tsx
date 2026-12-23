@@ -1176,6 +1176,12 @@ function App() {
           chapterNames,
           preserveMetadataOnMerge,
           mergedOutFilePath,
+          segments: segmentsToExport,
+          fileDuration,
+          keyframeCut,
+          copyFileStreams,
+          allFilesMeta,
+          detectedFps,
         });
 
         // don't delete existing files that were not created by losslesscut now (due to overwrite disabled) https://github.com/mifi/lossless-cut/issues/2436

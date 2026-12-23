@@ -6,9 +6,9 @@ import i18n from 'i18next';
 
 import { getSuffixedOutPath, transferTimestamps, getOutFileExtension, getOutDir, getHtml5ifiedPath, unlinkWithRetry, getFrameDuration, isMac, html5ifiedPrefix, html5dummySuffix, assertFileExists, decodeText, isExecaError, getStdioString } from '../util';
 import { isCuttingStart, isCuttingEnd, runFfmpegWithProgress, getFfCommandLine, getDuration, createChaptersFromSegments, readFileFfprobeMeta, getExperimentalArgs, getVideoTimescaleArgs, logStdoutStderr, runFfmpegConcat, RefuseOverwriteError, runFfmpeg, findKeyframeNearTime } from '../ffmpeg';
-import { flacEncodeArgs, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, isCropActive, isAspectRatioActive } from '../util/streams';
+import { flacEncodeArgs, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getRealVideoStreams, getStreamIdsToCopy, isCopyingOnlyAudioStreams, isCropActive, isAspectRatioActive } from '../util/streams';
 import { needsSmartCut, getCodecParams } from '../smartcut';
-import { getGuaranteedSegments, isDurationValid } from '../segments';
+import { getGuaranteedSegments, getKeyframePreRollOffset, isDurationValid } from '../segments';
 import type { FFprobeStream } from '../../../common/ffprobe';
 import type { AvoidNegativeTs, FfmpegHwAccel, Html5ifyMode, PreserveMetadata } from '../../../common/types';
 import { deleteDispositionValue } from '../types';
@@ -763,7 +763,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
     }
   }, [shouldSkipExistingFile, isEncoding, filePath, lossyMode, losslessCutSingle, cutEncodeSmartPart, encCustomBitrate, concatFiles, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
 
-  const concatCutSegments = useCallback(async ({ customOutDir, outFormat, segmentPaths, ffmpegExperimental, onProgress, preserveMovData, movFastStart, chapterNames, preserveMetadataOnMerge, mergedOutFilePath }: {
+  const concatCutSegments = useCallback(async ({ customOutDir, outFormat, segmentPaths, ffmpegExperimental, onProgress, preserveMovData, movFastStart, chapterNames, preserveMetadataOnMerge, mergedOutFilePath, segments, fileDuration, keyframeCut, copyFileStreams, allFilesMeta, detectedFps }: {
     customOutDir: string | undefined,
     outFormat: string | undefined,
     segmentPaths: string[],
@@ -774,19 +774,62 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
     chapterNames: (string | undefined)[] | undefined,
     preserveMetadataOnMerge: boolean,
     mergedOutFilePath: string,
+    segments?: SegmentToExport[] | undefined,
+    fileDuration?: number | undefined,
+    keyframeCut?: boolean | undefined,
+    copyFileStreams?: CopyfileStreams | undefined,
+    allFilesMeta?: AllFilesMeta | undefined,
+    detectedFps?: number | undefined,
   }) => {
     const outDir = getOutDir(customOutDir, filePath);
 
     if (await shouldSkipExistingFile(mergedOutFilePath)) return;
 
-    const chapters = await createChaptersFromSegments({ paths: segmentPaths, defaultChapterNames: chapterNames });
+    let segmentStartOffsets: (number | undefined)[] | undefined;
+    if (chapterNames != null && segments != null && !isEncoding && keyframeCut && copyFileStreams != null && allFilesMeta != null) {
+      const copyFileStreamsFiltered = copyFileStreams.filter(({ streamIds }) => streamIds.length > 0);
+      if (copyFileStreamsFiltered.length === 1) {
+        const singleInput = copyFileStreamsFiltered[0]!;
+        const singleInputMeta = allFilesMeta[singleInput.path];
+        const videoStream = singleInputMeta != null
+          ? getRealVideoStreams(singleInputMeta.streams).find((stream) => singleInput.streamIds.includes(stream.index))
+          : undefined;
+        if (singleInputMeta != null && videoStream != null) {
+          const frameDuration = getFrameDuration(detectedFps);
+          const guaranteedSegments = getGuaranteedSegments(segments, fileDuration);
+          segmentStartOffsets = await pMap(guaranteedSegments, async (segment, i) => {
+            if (i === 0 || !isCuttingStart(segment.start)) return 0;
+            try {
+              const cutFromWithAdjustment = segment.start + cutFromAdjustmentFrames * frameDuration;
+              const seekCompensation = getKeyframeCutSeekCompensation({
+                formatName: singleInputMeta.format.format_name,
+                streams: singleInputMeta.streams,
+                cutFrom: cutFromWithAdjustment,
+              });
+              const keyframeTime = await findKeyframeNearTime({
+                filePath: singleInput.path,
+                streamIndex: videoStream.index,
+                time: cutFromWithAdjustment + seekCompensation,
+                mode: 'before',
+              });
+              return getKeyframePreRollOffset({ desiredCutFrom: cutFromWithAdjustment, keyframeTime });
+            } catch (err) {
+              console.warn('Failed to measure keyframe pre-roll for chapter offset', err);
+              return 0;
+            }
+          }, { concurrency: 1 });
+        }
+      }
+    }
+
+    const chapters = await createChaptersFromSegments({ paths: segmentPaths, defaultChapterNames: chapterNames, segmentStartOffsets });
 
     const metadataFromPath = segmentPaths[0];
     invariant(metadataFromPath != null);
     // need to re-read streams because may have changed
     const { streams } = await readFileFfprobeMeta(metadataFromPath);
     await concatFiles({ paths: segmentPaths, outDir, outPath: mergedOutFilePath, metadataFromPath, outFormat, includeAllStreams: true, streams, ffmpegExperimental, onProgress, preserveMovData, movFastStart, chapters, preserveMetadataOnMerge });
-  }, [concatFiles, filePath, shouldSkipExistingFile]);
+  }, [concatFiles, cutFromAdjustmentFrames, filePath, isEncoding, shouldSkipExistingFile]);
 
   // This is just used to load something into the player with correct duration,
   // so that the user can seek and then we render frames using ffmpeg & MediaSource
