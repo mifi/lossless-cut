@@ -5,7 +5,7 @@ import invariant from 'tiny-invariant';
 import i18n from 'i18next';
 
 import { getSuffixedOutPath, transferTimestamps, getOutFileExtension, getOutDir, getHtml5ifiedPath, unlinkWithRetry, getFrameDuration, isMac, html5ifiedPrefix, html5dummySuffix, assertFileExists, decodeText, isExecaError, getStdioString } from '../util';
-import { isCuttingStart, isCuttingEnd, runFfmpegWithProgress, getFfCommandLine, getDuration, createChaptersFromSegments, readFileFfprobeMeta, getExperimentalArgs, getVideoTimescaleArgs, logStdoutStderr, runFfmpegConcat, RefuseOverwriteError, runFfmpeg, findKeyframeNearTime } from '../ffmpeg';
+import { isCuttingStart, isCuttingEnd, runFfmpegWithProgress, getFfCommandLine, getDuration, createChaptersFromSegments, readFileFfprobeMeta, readSegmentLeadingVideoOffset, getExperimentalArgs, getVideoTimescaleArgs, logStdoutStderr, runFfmpegConcat, RefuseOverwriteError, runFfmpeg, findKeyframeNearTime } from '../ffmpeg';
 import { flacEncodeArgs, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getRealVideoStreams, getStreamIdsToCopy, isCopyingOnlyAudioStreams, isCropActive, isAspectRatioActive } from '../util/streams';
 import { needsSmartCut, getCodecParams } from '../smartcut';
 import { getGuaranteedSegments, getKeyframePreRollOffset, isDurationValid } from '../segments';
@@ -798,25 +798,39 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
           const frameDuration = getFrameDuration(detectedFps);
           const guaranteedSegments = getGuaranteedSegments(segments, fileDuration);
           segmentStartOffsets = await pMap(guaranteedSegments, async (segment, i) => {
-            if (i === 0 || !isCuttingStart(segment.start)) return 0;
-            try {
-              const cutFromWithAdjustment = segment.start + cutFromAdjustmentFrames * frameDuration;
-              const seekCompensation = getKeyframeCutSeekCompensation({
-                formatName: singleInputMeta.format.format_name,
-                streams: singleInputMeta.streams,
-                cutFrom: cutFromWithAdjustment,
-              });
-              const keyframeTime = await findKeyframeNearTime({
-                filePath: singleInput.path,
-                streamIndex: videoStream.index,
-                time: cutFromWithAdjustment + seekCompensation,
-                mode: 'before',
-              });
-              return getKeyframePreRollOffset({ desiredCutFrom: cutFromWithAdjustment, keyframeTime });
-            } catch (err) {
-              console.warn('Failed to measure keyframe pre-roll for chapter offset', err);
-              return 0;
+            if (i === 0) return 0;
+            let preRoll = 0;
+            if (isCuttingStart(segment.start)) {
+              try {
+                const cutFromWithAdjustment = segment.start + cutFromAdjustmentFrames * frameDuration;
+                const seekCompensation = getKeyframeCutSeekCompensation({
+                  formatName: singleInputMeta.format.format_name,
+                  streams: singleInputMeta.streams,
+                  cutFrom: cutFromWithAdjustment,
+                });
+                const keyframeTime = await findKeyframeNearTime({
+                  filePath: singleInput.path,
+                  streamIndex: videoStream.index,
+                  time: cutFromWithAdjustment + seekCompensation,
+                  mode: 'before',
+                });
+                preRoll = getKeyframePreRollOffset({ desiredCutFrom: cutFromWithAdjustment, keyframeTime });
+              } catch (err) {
+                console.warn('Failed to measure keyframe pre-roll for chapter offset', err);
+              }
             }
+
+            let leadingVideoOffset = 0;
+            const segPath = segmentPaths[i];
+            if (segPath != null) {
+              try {
+                leadingVideoOffset = await readSegmentLeadingVideoOffset(segPath);
+              } catch (err) {
+                console.warn('Failed to measure segment leading video offset for chapter offset', err);
+              }
+            }
+
+            return leadingVideoOffset + preRoll;
           }, { concurrency: 1 });
         }
       }

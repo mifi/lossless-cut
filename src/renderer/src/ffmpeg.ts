@@ -7,8 +7,8 @@ import minBy from 'lodash/minBy';
 import invariant from 'tiny-invariant';
 import z from 'zod';
 
-import { pcmAudioCodecs, isMov } from './util/streams';
-import { getReadIntervalsArgs, parseFfprobePackets, parseStartTime } from './util/frames';
+import { pcmAudioCodecs, isMov, getRealVideoStreams } from './util/streams';
+import { getReadIntervalsArgs, parseFfprobePackets, parseLeadingVideoOffset, parseStartTime } from './util/frames';
 import { decodeText, isExecaError, safeCreateBlob } from './util';
 import { buildChaptersFromSegmentDurations, isDurationValid } from './segments';
 import type { FFprobeChapter, FFprobeFormat, FFprobeProbeResult, FFprobeStream } from '../../common/ffprobe';
@@ -560,6 +560,29 @@ export async function runFfmpegStartupCheck() {
 export const getExperimentalArgs = (ffmpegExperimental: boolean) => (ffmpegExperimental ? ['-strict', 'experimental'] : []);
 
 export const getVideoTimescaleArgs = (videoTimebase: number | undefined) => (videoTimebase != null ? ['-video_track_timescale', String(videoTimebase)] : []);
+
+export async function readSegmentLeadingVideoOffset(filePath: string) {
+  const { streams } = await readFileFfprobeMeta(filePath);
+  const videoStream = getRealVideoStreams(streams)[0];
+  if (videoStream == null) return 0;
+
+  const { stdout } = await runFfprobe([
+    '-v', 'error',
+    '-read_intervals', '%+0.5',
+    '-show_entries', 'packet=stream_index,codec_type,pts_time',
+    '-of', 'json',
+    filePath,
+  ], { logCli: false });
+
+  const parsed = JSON.parse(decodeText(stdout)) as {
+    packets?: { stream_index?: number, codec_type?: string, pts_time?: string }[],
+  };
+  return parseLeadingVideoOffset({
+    packets: parsed.packets,
+    videoStreamIndex: videoStream.index,
+    videoStartTime: videoStream.start_time,
+  });
+}
 
 export async function createChaptersFromSegments({ paths, defaultChapterNames, useFileChapters, segmentStartOffsets }: {
   paths: string[],
