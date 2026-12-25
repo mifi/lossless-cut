@@ -3,10 +3,12 @@ import { useState, useCallback } from 'react';
 import i18n from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-import type { Html5ifyMode } from '../../../common/types';
+import type { Html5ifyFormat, Html5ifyMode } from '../../../common/types';
 import { DirectoryAccessDeclinedError } from '../../errors';
 import getSwal from '../swal';
 import Checkbox from '../components/Checkbox';
+import Select from '../components/Select';
+import allOutFormats from '../outFormats';
 import type { SetWorking } from './useLoading';
 import type { WithErrorHandling } from './useErrorHandling';
 import type { FfmpegOperations } from './useFfmpegOperations';
@@ -15,7 +17,9 @@ import { useGenericDialogContext } from '../components/GenericDialog';
 import * as Dialog from '../components/Dialog';
 import { ButtonRow } from '../components/Dialog';
 import { DialogButton } from '../components/Button';
+import { getDefaultHtml5ifyFormat } from '../util';
 
+const html5ifyFormats: Html5ifyFormat[] = ['matroska', 'mp4'];
 
 export default function useHtml5ify({ filePath, hasVideo, hasAudio, workingRef, setWorking, ensureWritableOutDir, customOutDir, batchFiles, enableAutoHtml5ify, setProgress, html5ify, withErrorHandling, showGenericDialog }: {
   filePath: string | undefined,
@@ -50,9 +54,10 @@ export default function useHtml5ify({ filePath, hasVideo, hasAudio, workingRef, 
     }
   }, [html5ify, setProgress]);
 
-  const askForHtml5ifySpeed = useCallback(async ({ allowedOptions, showRemember, initialOption }: {
+  const askForHtml5ifySpeed = useCallback(async ({ allowedOptions, showRemember, showFormat, initialOption }: {
     allowedOptions: Html5ifyMode[],
     showRemember?: boolean | undefined,
+    showFormat?: boolean | undefined,
     initialOption?: Html5ifyMode | undefined,
   }) => {
     const availOptions: Record<Html5ifyMode, string> = {
@@ -69,12 +74,13 @@ export default function useHtml5ify({ filePath, hasVideo, hasAudio, workingRef, 
       inputOptions[allowedOption] = availOptions[allowedOption];
     });
 
-    const response = await new Promise<{ selectedOption: Html5ifyMode, rememberChoice: boolean } | undefined>((resolve) => {
+    const response = await new Promise<{ selectedOption: Html5ifyMode, format: Html5ifyFormat | undefined, rememberChoice: boolean } | undefined>((resolve) => {
       function AskForHtml5ifySpeed() {
         const { onOpenChange } = useGenericDialogContext();
         const { t } = useTranslation();
 
         const [option, setOption] = useState(initialOption != null && inputOptions[initialOption] ? initialOption : Object.keys(inputOptions)[0]! as Html5ifyMode);
+        const [format, setFormat] = useState<Html5ifyFormat>();
         const [remember, setRemember] = useState(Boolean(initialOption));
 
         const onOptionChange = useCallback<ChangeEventHandler<HTMLInputElement>>((e) => setOption(e.currentTarget.value as Html5ifyMode), []);
@@ -82,9 +88,9 @@ export default function useHtml5ify({ filePath, hasVideo, hasAudio, workingRef, 
         const onRememberChange = useCallback((checked: boolean) => setRemember(checked), []);
 
         const handleConfirmClick = useCallback(() => {
-          resolve({ selectedOption: option, rememberChoice: remember });
+          resolve({ selectedOption: option, format, rememberChoice: remember });
           onOpenChange(false);
-        }, [onOpenChange, option, remember]);
+        }, [format, onOpenChange, option, remember]);
 
         return (
           <Dialog.Content aria-describedby={undefined} style={{ width: '80vw' }}>
@@ -112,6 +118,15 @@ export default function useHtml5ify({ filePath, hasVideo, hasAudio, workingRef, 
                 </div>
               );
             })}
+
+            {showFormat && (
+              <div style={{ marginTop: '.5em' }}>
+                <label htmlFor="html5ify-format" style={{ marginRight: '.5em' }}>{t('Output container format:')}</label>
+                <Select id="html5ify-format" value={format ?? getDefaultHtml5ifyFormat(option)} onChange={(e) => setFormat(e.currentTarget.value as Html5ifyFormat)}>
+                  {html5ifyFormats.map((f) => <option key={f} value={f}>{allOutFormats[f]}</option>)}
+                </Select>
+              </div>
+            )}
 
             {showRemember && <Checkbox checked={remember} onCheckedChange={onRememberChange} label={t('Use this for all files until LosslessCut is restarted?')} style={{ marginTop: '.5em' }} />}
 
@@ -173,9 +188,9 @@ export default function useHtml5ify({ filePath, hasVideo, hasAudio, workingRef, 
   const convertFormatBatch = useCallback(async () => {
     if (batchFiles.length === 0) return;
 
-    const response = await askForHtml5ifySpeed({ allowedOptions: ['fast-audio-remux', 'fast-audio', 'fast', 'slow', 'slow-audio', 'slowest'] });
+    const response = await askForHtml5ifySpeed({ allowedOptions: ['fast-audio-remux', 'fast-audio', 'fast', 'slow', 'slow-audio', 'slowest'], showFormat: true });
     if (response == null) return;
-    const { selectedOption: speed } = response;
+    const { selectedOption: speed, format } = response;
 
     if (workingRef.current) return;
 
@@ -194,7 +209,7 @@ export default function useHtml5ify({ filePath, hasVideo, hasAudio, workingRef, 
           try {
             const newCustomOutDir = await ensureWritableOutDir({ inputPath: path, outDir: customOutDir });
 
-            await html5ify({ customOutDir: newCustomOutDir, filePath: path, speed, hasAudio: true, hasVideo: true, onProgress: setTotalProgress });
+            await html5ify({ customOutDir: newCustomOutDir, filePath: path, speed, format, hasAudio: true, hasVideo: true, onProgress: setTotalProgress });
           } catch (err2) {
             if (err2 instanceof DirectoryAccessDeclinedError) return;
 
