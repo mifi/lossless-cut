@@ -10,7 +10,7 @@ import invariant from 'tiny-invariant';
 
 import { ffmpegExtractWindow } from './util/constants';
 import { appName } from '../../main/common';
-import type { EnableImportChapters, Html5ifyMode } from '../../common/types';
+import type { EnableImportChapters, Html5ifyFormat, Html5ifyMode } from '../../common/types';
 import { UserFacingError } from '../errors';
 import type { FFprobeFormat } from '../../common/ffprobe';
 import { dirname, parse as parsePath, join, extname, isAbsolute, resolve, basename } from './util/path';
@@ -266,9 +266,13 @@ export async function findExistingHtml5FriendlyFile(fp: string, cod: string | un
   };
 }
 
-export function getHtml5ifiedPath(cod: string | undefined, fp: string, type: Exclude<Html5ifyMode, 'fastest'>) {
+export function getDefaultHtml5ifyFormat(type: Html5ifyMode): Html5ifyFormat {
   // See also inside ffmpegHtml5ify
-  const ext = (isMac && ['slowest', 'slow', 'slow-audio'].includes(type)) ? 'mp4' : 'mkv';
+  return (isMac && ['slowest', 'slow', 'slow-audio'].includes(type)) ? 'mp4' : 'matroska';
+}
+
+export function getHtml5ifiedPath(cod: string | undefined, fp: string, type: Exclude<Html5ifyMode, 'fastest'>, format = getDefaultHtml5ifyFormat(type)) {
+  const ext = getExtensionForFormat(format);
   return getSuffixedOutPath({ customOutDir: cod, filePath: fp, nameSuffix: `${html5ifiedPrefix}${type}.${ext}` });
 }
 
