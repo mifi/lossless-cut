@@ -63,7 +63,7 @@ export default ({ filePath, relevantTime, fileDuration, waveformEnabled, audioSt
           const safeExtractDuration = Math.min(time + ffmpegExtractWindow, fileDuration) - time;
 
           const alreadyHaveWaveformAtTime = (waveformsRef.current ?? []).some((waveform) => waveform.from === time);
-          if (!alreadyHaveWaveformAtTime && time < fileDuration) {
+          if (!alreadyHaveWaveformAtTime && time >= 0 && time < fileDuration) {
             try {
               const promise = renderWaveformPng({ filePath, start: time, duration: safeExtractDuration, color, streamIndex: audioStream.index, timeout: 10000 });
 
