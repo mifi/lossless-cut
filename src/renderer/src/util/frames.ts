@@ -25,3 +25,41 @@ export const parseFfprobePackets = ({ packets, startTime }: {
     time: parseFloat(p.pts_time ?? '') - startTime,
   }))
   .filter((p) => !Number.isNaN(p.time));
+
+export interface TimeInterval {
+  from: number,
+  to: number,
+}
+
+export function mergeTimeIntervals(intervals: TimeInterval[]): TimeInterval[] {
+  const sorted = [...intervals].sort((a, b) => a.from - b.from);
+  const merged: TimeInterval[] = [];
+  sorted.forEach((interval) => {
+    const last = merged[merged.length - 1];
+    if (last != null && interval.from <= last.to) {
+      last.to = Math.max(last.to, interval.to);
+    } else {
+      merged.push({ ...interval });
+    }
+  });
+  return merged;
+}
+
+// Find the nearest keyframe in the given direction, but only if the whole way from `time` to
+// that keyframe is covered by intervals whose keyframes have been loaded. Otherwise the nearest
+// *loaded* keyframe may be far away (e.g. in a previously visited part of the file) and seeking
+// to it would skip every keyframe in the unloaded region in between. See #1311.
+export function findKeyframeSeekTime({ keyframeTimes, time, direction, loadedIntervals }: {
+  keyframeTimes: number[],
+  time: number,
+  direction: number,
+  loadedIntervals: TimeInterval[],
+}) {
+  const candidates = keyframeTimes.filter((keyframeTime) => (direction > 0 ? keyframeTime >= time : keyframeTime <= time));
+  if (candidates.length === 0) return undefined;
+  const nearest = direction > 0 ? Math.min(...candidates) : Math.max(...candidates);
+  const from = Math.min(time, nearest);
+  const to = Math.max(time, nearest);
+  const isCovered = mergeTimeIntervals(loadedIntervals).some((interval) => interval.from <= from && interval.to >= to);
+  return isCovered ? nearest : undefined;
+}

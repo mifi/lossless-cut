@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 
 import type { Frame } from '../ffmpeg';
 // eslint-disable-next-line unicorn-js/consistent-compound-words -- TODO fix (new rule in @mifi/lint-config)
-import { readFramesAroundTime, findNearestKeyFrameTime as ffmpegFindNearestKeyFrameTime, readFrames } from '../ffmpeg';
+import { readFramesAroundTime, findNearestKeyFrameTime as ffmpegFindNearestKeyFrameTime, readFrames, getIntervalAroundTime } from '../ffmpeg';
+import { findKeyframeSeekTime as findKeyframeSeekTimeInLoadedIntervals, mergeTimeIntervals } from '../util/frames';
+import type { TimeInterval } from '../util/frames';
 import type { FFprobeStream } from '../../../common/ffprobe';
 import { getFrameCountRaw } from '../edlFormats';
 import type { HandleError } from '../contexts';
@@ -31,6 +33,11 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
   // eslint-disable-next-line @eslint-react/naming-convention-ref-name -- TODO fix (new rule in @mifi/lint-config)
   const readingKeyframesPromise = useRef<Promise<unknown>>(undefined);
   const [neighbouringKeyFramesMap, setNeighbouringKeyFrames] = useState<Record<string, Frame>>({});
+  const [loadedKeyframeIntervals, setLoadedKeyframeIntervals] = useState<TimeInterval[]>([]);
+  // eslint-disable-next-line @eslint-react/naming-convention-ref-name -- TODO fix (new rule in @mifi/lint-config)
+  const hasLoadedAllKeyframesRef = useRef(false);
+  // eslint-disable-next-line @eslint-react/naming-convention-ref-name -- TODO fix (new rule in @mifi/lint-config)
+  const neighbouringKeyFramesCountRef = useRef(0);
 
   const neighbouringKeyFrames = useMemo(() => Object.values(neighbouringKeyFramesMap), [neighbouringKeyFramesMap]);
 
@@ -44,11 +51,28 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
     return map;
   }, [detectedFps, neighbouringKeyFrames]);
 
+  useEffect(() => {
+    neighbouringKeyFramesCountRef.current = Object.keys(neighbouringKeyFramesMap).length;
+  }, [neighbouringKeyFramesMap]);
+
   // eslint-disable-next-line unicorn-js/consistent-compound-words -- TODO fix (new rule in @mifi/lint-config)
   const findNearestKeyFrameTime = useCallback(({ time, direction }: { time: number, direction: number }) => ffmpegFindNearestKeyFrameTime({ frames: neighbouringKeyFrames, time, direction }), [neighbouringKeyFrames]);
 
+  // Like findNearestKeyFrameTime, but for seeking: never jump over a region whose keyframes
+  // have not been loaded yet, because the nearest loaded keyframe may be far away (e.g. from
+  // a previously visited part of the file), skipping all keyframes in between. See #1311.
+  // Once the window around the cursor has been loaded, seeking can continue.
+  const findKeyframeSeekTime = useCallback(({ time, direction }: { time: number, direction: number }) => {
+    if (hasLoadedAllKeyframesRef.current) return ffmpegFindNearestKeyFrameTime({ frames: neighbouringKeyFrames, time, direction });
+    return findKeyframeSeekTimeInLoadedIntervals({ keyframeTimes: neighbouringKeyFrames.map((frame) => frame.time), time, direction, loadedIntervals: loadedKeyframeIntervals });
+  }, [loadedKeyframeIntervals, neighbouringKeyFrames]);
+
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => setNeighbouringKeyFrames({}), [filePath, videoStream]);
+  useEffect(() => {
+    setNeighbouringKeyFrames({});
+    setLoadedKeyframeIntervals([]);
+    hasLoadedAllKeyframesRef.current = false;
+  }, [filePath, videoStream]);
 
   // Used to discard keyframes read from a file (or stream) that is no longer the current one.
   // Note: react-use's useDebounce ignores the callback's return value, so we cannot use a cleanup function for this
@@ -72,6 +96,14 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
         if (currentFileRef.current.filePath !== filePath || currentFileRef.current.videoStream !== videoStream) return;
         const newKeyFrames = newFrames.filter((frame) => frame.keyframe);
         // console.log(newFrames);
+        const { from, to } = getIntervalAroundTime(commandedTime, ffmpegExtractWindow);
+        // ffprobe may also return the keyframe just before `from`, so widen the interval to cover the keyframes actually read
+        const loadedInterval = {
+          from: Math.min(from, ...newKeyFrames.map((frame) => frame.time)),
+          to: Math.max(to, ...newKeyFrames.map((frame) => frame.time)),
+        };
+        // When old keyframes are evicted below, previously loaded intervals may no longer be fully known, so start over from this window
+        const willEvictKeyframes = neighbouringKeyFramesCountRef.current >= maxKeyframes && !hasLoadedAllKeyframesRef.current;
         setNeighbouringKeyFrames((existingKeyFramesMap) => {
           let existingFrames = Object.values(existingKeyFramesMap);
           if (existingFrames.length >= maxKeyframes) {
@@ -82,6 +114,7 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
             ...toObj(newKeyFrames),
           };
         });
+        setLoadedKeyframeIntervals((existingIntervals) => (willEvictKeyframes ? [loadedInterval] : mergeTimeIntervals([...existingIntervals, loadedInterval])));
       } catch (err) {
         console.error('Failed to read keyframes', err);
       } finally {
@@ -100,6 +133,8 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
       const newFrames = await readFrames({ filePath, from: start, to: end, streamIndex: videoStream.index });
       const newKeyFrames = newFrames.filter((frame) => frame.keyframe);
       setNeighbouringKeyFrames(toObj(newKeyFrames));
+      setLoadedKeyframeIntervals([{ from: start, to: end }]);
+      hasLoadedAllKeyframesRef.current = true;
       setMaxKeyframes(newKeyFrames.length);
     } catch (err) {
       handleError({ err });
@@ -110,7 +145,7 @@ function useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream, 
 
 
   return {
-    neighbouringKeyFrames, findNearestKeyFrameTime, keyframeByNumber, readAllKeyframes,
+    neighbouringKeyFrames, findNearestKeyFrameTime, findKeyframeSeekTime, keyframeByNumber, readAllKeyframes,
   };
 }
 
