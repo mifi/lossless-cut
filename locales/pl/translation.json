@@ -971,5 +971,6 @@
   "What's new in LosslessCut?": "Co nowego w LosslessCut?",
   "Yes": "Tak",
   "{{durationMsFormatted}} ms": "{{durationMsFormatted}} ms",
-  "{{frameCount}} frames": "{{frameCount}} klatek"
+  "{{frameCount}} frames": "{{frameCount}} klatek",
+  "Choose directory and create folder with date": "Wybierz ścieżkę i utwórz folder z dzisiejszą datą"
 }
