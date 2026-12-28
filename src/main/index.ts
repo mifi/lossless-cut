@@ -37,7 +37,7 @@ import { getAboutPanelOptions } from './aboutPanel.js';
 import { checkNewVersion } from './updateChecker.js';
 import * as i18nCommon from './i18nCommon.js';
 import './i18n.js';
-import type { ApiActionRequest, Config } from '../common/types.js';
+import type { ApiActionRequest, ApiActionResponse, Config } from '../common/types.js';
 import * as ffmpeg from './ffmpeg.js';
 import * as compatPlayer from './compatPlayer.js';
 import { downloadMediaUrl } from './ffmpeg.js';
@@ -79,7 +79,7 @@ let newVersion: string | undefined;
 const openFiles = (paths: string[]) => mainWindow!.webContents.send('openFiles', paths);
 
 let apiActionRequestsId = 0;
-const apiActionRequests = new Map<number, () => void>();
+const apiActionRequests = new Map<number, (response: ApiActionResponse) => void>();
 
 // Not using installExtension from electron-devtools-installer because it calls deprecated Electron session APIs
 async function installReactDevTools() {
@@ -92,13 +92,15 @@ async function installReactDevTools() {
 }
 
 async function sendApiAction(action: string, args?: unknown[]) {
+  const id = apiActionRequestsId;
+  apiActionRequestsId += 1;
   try {
-    const id = apiActionRequestsId;
-    apiActionRequestsId += 1;
-    mainWindow!.webContents.send('apiAction', { id, action, args } satisfies ApiActionRequest);
-    await new Promise<void>((resolve) => { apiActionRequests.set(id, resolve); });
+    if (!rendererReady || !mainWindow) return { id, error: 'Editor not ready' };
+    mainWindow.webContents.send('apiAction', { id, action, args } satisfies ApiActionRequest);
+    return await new Promise<ApiActionResponse>((resolve) => { apiActionRequests.set(id, resolve); });
   } catch (err) {
     logger.error('sendApiAction', err);
+    return { id, error: 'Could not send action to editor' };
   }
 }
 
@@ -195,6 +197,9 @@ function createWindow() {
     // Dereference the window object, usually you would store windows
     // in an array if your app supports multi windows, this is the time
     // when you should delete the corresponding element.
+    rendererReady = false;
+    for (const [id, resolve] of apiActionRequests) resolve({ id, error: 'Editor closed' });
+    apiActionRequests.clear();
     mainWindow = null;
   });
 
@@ -382,9 +387,9 @@ async function init() {
 
     ipcMain.handle('showItemInFolder', (_e, path) => shell.showItemInFolder(path));
 
-    ipcMain.on('apiActionResponse', (_e, { id }) => {
-      apiActionRequests.get(id)?.();
-      apiActionRequests.delete(id);
+    ipcMain.on('apiActionResponse', (_e, response: ApiActionResponse) => {
+      apiActionRequests.get(response.id)?.(response);
+      apiActionRequests.delete(response.id);
     });
 
     logger.info('Waiting for app to become ready');

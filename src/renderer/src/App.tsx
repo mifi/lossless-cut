@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactEventHandler, FocusEventHandler, DragEventHandler } from 'react';
 import { memo, useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import { flushSync } from 'react-dom';
 import { FaRegTimesCircle } from 'react-icons/fa';
 import { MdRotate90DegreesCcw } from 'react-icons/md';
 import { AnimatePresence, MotionConfig } from 'motion/react';
@@ -93,7 +94,7 @@ import { askExtractFramesAsImages } from './dialogs/extractFrames';
 import type { CleanupChoicesType, OpenFileResponse } from './dialogs';
 import { askForOutDir, askForImportChapters, askForFileOpenAction, showDiskFull, showExportFailedDialog, showConcatFailedDialog, openYouTubeChaptersDialog, showRefuseToOverwrite, showOpenDialog, showMuxNotSupported, promptDownloadMediaUrl, showOutputNotWritable, deleteFiles, mustDisallowVob, toastError } from './dialogs';
 import { openSendReportDialog } from './reporting';
-import { sortSegments, convertSegmentsToChaptersWithGaps, hasAnySegmentOverlap, isDurationValid, getPlaybackAction, getSegmentTags, filterNonMarkers, isInitialSegment, getExtractedFramesSegPrefix } from './segments';
+import { mapSaveableSegments, sortSegments, convertSegmentsToChaptersWithGaps, hasAnySegmentOverlap, isDurationValid, getPlaybackAction, getSegmentTags, filterNonMarkers, isInitialSegment, getExtractedFramesSegPrefix } from './segments';
 import type { GenerateMergedOutFileNamesParams, GeneratedOutFileNames } from './util/outputNameTemplate';
 import { generateCutFileNames as generateCutFileNamesRaw, generateCutMergedFileNames as generateCutMergedFileNamesRaw, generateMergedFileNames as generateMergedFileNamesRaw, defaultCutFileTemplate, defaultCutMergedFileTemplate, defaultMergedFileTemplate } from './util/outputNameTemplate';
 import { rightBarWidth, leftBarWidth, ffmpegExtractWindow, zoomMax } from './util/constants';
@@ -125,7 +126,7 @@ import WhatsNew from './components/WhatsNew';
 import mainApi from './mainApi.js';
 import type { AppEvent } from '../../main/index.js';
 import { appName } from '../../main/common.js';
-import { parse as parsePath, join as pathJoin, basename, dirname } from './util/path';
+import { parse as parsePath, join as pathJoin, basename, dirname, isAbsolute } from './util/path';
 
 const { ipcRenderer, webUtils } = window.require('electron');
 const { lstat } = window.require('node:fs/promises');
@@ -1070,18 +1071,18 @@ function App() {
 
     if (numStreamsToCopy === 0) {
       errorToast(i18n.t('No tracks selected for export'));
-      return;
+      return undefined;
     }
 
     if (haveInvalidSegs) {
       errorToast(i18n.t('Start time must be before end time'));
-      return;
+      return undefined;
     }
 
     setStreamsSelectorShown(false);
     setExportConfirmOpen(false);
 
-    if (workingRef.current) return;
+    if (workingRef.current) return undefined;
     try {
       setWorking({ text: i18n.t('Exporting') });
 
@@ -1091,7 +1092,7 @@ function App() {
         const sortedSegments = sortSegments(segmentsOrInverse.selected);
         if (hasAnySegmentOverlap(sortedSegments)) {
           errorToast(i18n.t('Make sure you have no overlapping segments.'));
-          return;
+          return undefined;
         }
         // matroska supports gaps, so we can use segments directly
         chaptersToAdd = isMatroska(fileFormat) ? sortedSegments : convertSegmentsToChaptersWithGaps(sortedSegments);
@@ -1229,10 +1230,11 @@ function App() {
       setCurrentFileExportCount((c) => c + 1);
 
       emitEvent({ eventName: 'export-complete', paths: exportedPaths });
+      return exportedPaths;
     } catch (err) {
       emitEvent({ eventName: 'export-complete' });
 
-      if (isAbortedError(err)) return;
+      if (isAbortedError(err)) return undefined;
 
       showOsNotification(i18n.t('Failed to export'));
 
@@ -1242,25 +1244,26 @@ function App() {
 
         if (isOutOfSpaceError(err)) {
           showDiskFull();
-          return;
+          return undefined;
         }
         if (isMuxNotSupported(err)) {
           showMuxNotSupported();
-          return;
+          return undefined;
         }
       }
 
       if (err instanceof OutputNotWritableError) {
         showOutputNotWritable();
-        return;
+        return undefined;
       }
 
       if (err instanceof UserFacingError) {
         errorToast(err.message);
-        return;
+        return undefined;
       }
 
       handleExportFailed(err);
+      return undefined;
     } finally {
       setWorking(undefined);
       setProgress(undefined);
@@ -1463,13 +1466,13 @@ function App() {
         else if (['EACCES', 'EPERM'].includes(pathReadAccessErrorCode)) errorMessage = i18n.t('You do not have permission to access this file');
         else errorMessage = i18n.t('Could not open media due to error {{errorCode}}', { errorCode: pathReadAccessErrorCode });
         errorToast(errorMessage);
-        return;
+        return undefined;
       }
 
       // Not sure why this one is needed, but I think sometimes fs.access doesn't fail but it fails when actually trying to read
       if (!(await havePermissionToReadFile(fp))) {
         errorToast(i18n.t('You do not have permission to access this file'));
-        return;
+        return undefined;
       }
 
       const ffprobeMeta = await readFileFfprobeMeta(fp);
@@ -1566,8 +1569,9 @@ function App() {
       // https://github.com/mifi/lossless-cut/issues/515
       setFilePath(fp);
       setOpenedProjectPath(projectPath);
+      return fp;
     } catch (err) {
-      if (err instanceof DirectoryAccessDeclinedError) return;
+      if (err instanceof DirectoryAccessDeclinedError) return undefined;
       resetState();
       throw err;
     }
@@ -1598,14 +1602,14 @@ function App() {
       const { mediaFileName } = await loadLlcProject(path);
 
       console.log({ mediaFileName });
-      if (!mediaFileName) return;
+      if (!mediaFileName) return undefined;
 
       const mediaFilePath = pathJoin(dirname(path), mediaFileName);
 
       // Note: MAS doesn't allow anything else than fs.access before the user has granted our app access to input dir
       if (!(await mainApi.pathExists(mediaFilePath))) {
         errorToast(i18n.t('The media file referenced by the project file you tried to open does not exist in the same directory as the project file: {{mediaFileName}}', { mediaFileName }));
-        return;
+        return undefined;
       }
 
       projectPath = path;
@@ -1614,14 +1618,14 @@ function App() {
       try {
         await ensureAccessToSourceDir(mediaFilePath);
       } catch (err) {
-        if (err instanceof DirectoryAccessDeclinedError) return;
+        if (err instanceof DirectoryAccessDeclinedError) return undefined;
       }
       path = mediaFilePath;
     }
 
-    if (/\.vob$/i.test(path) && mustDisallowVob()) return;
+    if (/\.vob$/i.test(path) && mustDisallowVob()) return undefined;
 
-    await loadMedia({ filePath: path, projectPath });
+    return loadMedia({ filePath: path, projectPath });
   }, [ensureAccessToSourceDir, loadMedia]);
 
   // todo merge with userOpenFiles?
@@ -2359,6 +2363,51 @@ function App() {
     }, i18n.t('Failed to import project file'));
   }, [checkFileOpened, customOutDir, detectedFps, fileDuration, filePath, loadCutSegments, withErrorHandling]);
 
+  const getProject = useCallback(() => ({
+    projectPath: openedProjectPath,
+    filePath,
+    cutSegments: filePath ? mapSaveableSegments(cutSegments) : [],
+  }), [openedProjectPath, filePath, cutSegments]);
+
+  const pendingProjectRef = useRef<number | undefined>(undefined);
+
+  // A follow-up export must see the new timeline, not the render that started the load.
+  useEffect(() => {
+    const id = pendingProjectRef.current;
+    if (id == null || working || !openedProjectPath) return;
+    pendingProjectRef.current = undefined;
+    ipcRenderer.send('apiActionResponse', { id, result: getProject() });
+  }, [working, openedProjectPath, getProject]);
+
+  const handleProjectAction = useCallback(async ({ id, action, args }: ApiActionRequest) => {
+    if (workingRef.current || pendingProjectRef.current != null) throw new Error('Editor busy');
+    if (action === 'getProject') {
+      ipcRenderer.send('apiActionResponse', { id, result: getProject() });
+      return;
+    }
+
+    const params = args?.[0];
+    const path = params && typeof params === 'object' && 'projectPath' in params && params.projectPath;
+    if (typeof path !== 'string' || !isAbsolute(path) || !isLlcProjectPath(path)) throw new Error('Expected an absolute .llc projectPath');
+    if (action === 'openProject') {
+      if (filePath) throw new Error('Close the current file first');
+      setWorking(true);
+      try {
+        if (!await userOpenSingleFile({ path })) throw new Error('Could not open project');
+        pendingProjectRef.current = id;
+      } finally {
+        setWorking(undefined);
+      }
+      return;
+    }
+
+    if (path !== openedProjectPath || !filePath) throw new Error('Requested project is not open');
+    if (cleanupChoices.cleanupAfterExport) throw new Error('Disable cleanup after export first');
+    const paths = await onExportConfirm();
+    if (!paths) throw new Error('Export did not complete');
+    ipcRenderer.send('apiActionResponse', { id, result: { paths } });
+  }, [workingRef, getProject, filePath, setWorking, userOpenSingleFile, openedProjectPath, cleanupChoices.cleanupAfterExport, onExportConfirm]);
+
   useEffect(() => {
     const openFiles = async (filePaths: string[]) => userOpenFiles(filePaths.map((p) => resolvePathIfNeeded(p)));
 
@@ -2414,15 +2463,19 @@ function App() {
     async function tryApiAction(event: IpcRendererEvent, { id, action, args }: ApiActionRequest) {
       console.log('API action:', action, args);
       try {
+        if (['openProject', 'exportProject', 'getProject'].includes(action)) {
+          await handleProjectAction({ id, action, args });
+          return;
+        }
         const fn = allActionsMap[action];
         if (!fn) throw new Error(`Action not found: ${action}`);
         // todo validate arguments
-        await (args != null ? fn(...args) : fn());
+        // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- A script can reopen a project immediately after closeCurrentFile returns.
+        await flushSync(() => (args != null ? fn(...args) : fn()));
+        event.sender.send('apiActionResponse', { id });
       } catch (err) {
         console.error(err);
-      } finally {
-        // todo correlation ids
-        event.sender.send('apiActionResponse', { id });
+        event.sender.send('apiActionResponse', { id, error: err instanceof Error ? err.message : 'Action failed' });
       }
     }
 
@@ -2438,7 +2491,7 @@ function App() {
       ipcActions.forEach(([key, action]) => ipcRenderer.off(key, action));
       ipcRenderer.off('apiAction', tryApiAction);
     };
-  }, [checkFileOpened, customOutDir, detectedFps, filePath, getFrameCount, getKeyboardAction, goToTimecodeDirect, handleError, importEdlFile, loadCutSegments, mainActions, promptDownloadMediaUrlWrapper, selectedSegments, toggleKeyboardShortcuts, tryExportEdlFile, userOpenFiles]);
+  }, [checkFileOpened, customOutDir, detectedFps, filePath, getFrameCount, getKeyboardAction, goToTimecodeDirect, handleError, importEdlFile, loadCutSegments, mainActions, promptDownloadMediaUrlWrapper, selectedSegments, toggleKeyboardShortcuts, tryExportEdlFile, userOpenFiles, handleProjectAction]);
 
   const handleBatchFilesDrop = useCallback<DragEventHandler<HTMLDivElement>>(async (ev) => {
     ev.preventDefault();

@@ -6,12 +6,13 @@ import assert from 'node:assert';
 import { homepageUrl } from '../common/constants.js';
 import logger from './logger.js';
 import { isRequestAllowed } from './httpServerUtil.js';
+import type { ApiActionResponse } from '../common/types.js';
 import type { AppEvent } from './index.js';
 
 
 export default ({ port, onKeyboardAction, onAwaitAppEvent }: {
   port: number,
-  onKeyboardAction: (action: string, args: unknown[]) => Promise<void>,
+  onKeyboardAction: (action: string, args: unknown[]) => Promise<ApiActionResponse>,
   onAwaitAppEvent: (eventName: string, signal: AbortSignal) => Promise<AppEvent>,
 }) => {
   const app = express();
@@ -44,8 +45,10 @@ export default ({ port, onKeyboardAction, onAwaitAppEvent }: {
     const action = req.params['action'];
     const parameters = req.body as unknown;
     assert.ok(action != null);
-    await onKeyboardAction(action, [parameters]);
-    res.end();
+    const { result, error } = await onKeyboardAction(action, [parameters]);
+    if (error != null) res.status(409).json({ error });
+    else if (result != null) res.json(result);
+    else res.end();
   });
 
   apiRouter.post('/await-event/:eventName', express.json(), async (req, res) => {

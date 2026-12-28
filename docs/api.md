@@ -41,22 +41,46 @@ Open one or more files:
 curl -X POST http://localhost:8080/api/action/openFiles --json '["/path/to/file.mp4"]'
 ```
 
-### Batch example
+### Open, inspect and export a project
 
-Start the main LosslessCut in one terminal with the HTTP API enabled:
+Use the same editor for a script and a person. Start with an empty editor and an
+absolute path to a [project file](cli.md#actions-that-open-a-dialog-cannot-be-scripted).
+These actions use the running app and require no keyboard shortcuts.
 
 ```bash
-LosslessCut --http-api
+api=http://127.0.0.1:8080/api/action
+project='{"projectPath":"/path/to/video-proj.llc"}'
+curl --fail-with-body "$api/openProject" --json "$project"
+curl --fail-with-body -X POST "$api/getProject"
+curl --fail-with-body "$api/exportProject" --json "$project"
 ```
 
-Then run the script in a different terminal:
+- `openProject` waits until the timeline is loaded and returns the same fields as
+  `getProject`. Close any open media first to avoid replacing someone's work.
+- `getProject` returns the media `filePath`, the explicit `projectPath` (when opened
+  from a project), and the current `cutSegments` with times in seconds. An empty
+  editor returns `{"cutSegments":[]}`. A person can adjust cuts before export.
+- `exportProject` exports the **current timeline** using the editor's export settings
+  without the options dialog. It requires the same project path, waits for export
+  and returns `{"paths":[...]}` with the output paths. Check the overwrite setting
+  first. Existing outputs can be replaced or skipped. Disable cleanup after export.
+
+A busy editor, invalid project, different open project or failed export returns a
+non-success HTTP status and an error. Inspect the editor before retrying.
+
+### Batch example
+
+Start LosslessCut with `--http-api` and an empty editor. With close confirmation
+disabled, use `jq` to quote paths and stop on the first error.
 
 ```bash
-for PROJECT in /path/to/folder/with/projects/*.llc; do
-    LosslessCut $PROJECT
-    sleep 5 # wait for the file to open
-    curl -X POST http://localhost:8080/api/action/export
-    curl -X POST http://localhost:8080/api/action/closeCurrentFile
+set -e
+api=http://127.0.0.1:8080/api/action
+for file in /path/to/folder/with/projects/*.llc; do
+    project=$(jq -nc --arg projectPath "$file" '{projectPath:$projectPath}')
+    curl --fail-with-body "$api/openProject" --json "$project"
+    curl --fail-with-body "$api/exportProject" --json "$project"
+    curl --fail-with-body -X POST "$api/closeCurrentFile"
 done
 ```
 

@@ -85,7 +85,7 @@ Lossless cuts can only start at a keyframe, so a cut starts at the keyframe befo
 - Convert a whole batch of files to a supported format
 - Keyboard shortcut workflow, with customizable shortcuts
 - See the FFmpeg commands that were run, so you can change and re-run them on the command line
-- Basic [CLI](cli.md) and [HTTP API](api.md)
+- [CLI](cli.md) and [HTTP API](api.md) to [open, inspect and export projects](api.md#open-inspect-and-export-a-project)
 - Simple and advanced mode, dark and light themes, and 26 languages
 
 ## Example use cases
