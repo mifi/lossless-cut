@@ -164,6 +164,9 @@ export function invertSegments(
 ) {
   const sortedSegments = sortedSegmentsIn.map((seg) => ({ ...seg, end: seg.end ?? seg.start }));
 
+  // At a shared start, put zero-length markers first so they don't overlap the following range.
+  sortedSegments.sort((a, b) => a.start - b.start || a.end - b.end);
+
   if ((sortedSegments.length === 0) || hasAnySegmentOverlap(sortedSegments)) return [];
 
   const ret: { start: number, end?: number | undefined, segId?: string | undefined, name?: string | undefined }[] = [];

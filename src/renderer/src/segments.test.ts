@@ -145,6 +145,25 @@ describe('invertSegments', () => {
     ], true, true, 100)).toMatchSnapshot();
   });
 
+  test.each([undefined, 2])('handles a marker at the segment start in either order (end %s)', (end) => {
+    const marker = { start: 2, end, segId: 'marker' };
+    const segment = { start: 2, end: 5, segId: 'segment', name: 'Clip' };
+    const gaps = [
+      { start: 0, end: 2, segId: 'start-marker' },
+      { start: 5, end: 10, segId: 'segment-end', name: 'Clip' },
+    ];
+
+    expect(invertSegments([marker, segment], true, true, 10)).toStrictEqual(gaps);
+    expect(invertSegments([segment, marker], true, true, 10)).toStrictEqual(gaps);
+  });
+
+  test('allows a marker at the end but rejects interior markers and overlapping ranges', () => {
+    const segment = { start: 2, end: 5 };
+    expect(invertSegments([segment, { start: 5 }], true, true, 10)).toStrictEqual([{ start: 0, end: 2 }, { start: 5, end: 10 }]);
+    expect(invertSegments([segment, { start: 3 }], true, true, 10)).toStrictEqual([]);
+    expect(invertSegments([segment, { start: 2, end: 4 }], true, true, 10)).toStrictEqual([]);
+  });
+
   test('overlap 1', () => {
     expect(invertSegments([
       { start: 2, end: 3.5 },
