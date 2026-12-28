@@ -542,10 +542,15 @@ function SegmentList({
     getItemKey: (index) => sortableList[index]!.id,
   });
 
+  // Closing a marker adds duration details without changing the selected index.
+  const currentSegmentHasEnd = currentCutSeg?.end != null;
   useEffect(() => {
-    if (invertCutSegments) return;
-    rowVirtualizer.scrollToIndex(currentSegIndex, { behavior: 'smooth', align: 'auto' });
-  }, [currentSegIndex, invertCutSegments, rowVirtualizer]);
+    if (invertCutSegments) return undefined;
+    const frame = requestAnimationFrame(() => {
+      rowVirtualizer.scrollToIndex(currentSegIndex, { behavior: 'smooth', align: 'auto' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [currentSegIndex, currentSegmentHasEnd, invertCutSegments, rowVirtualizer]);
 
   const handleDragStart = (event: DragStartEvent) => {
     setDraggingId(event.active.id);
