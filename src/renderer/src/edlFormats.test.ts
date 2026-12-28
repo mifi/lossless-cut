@@ -1,7 +1,7 @@
 import { it, describe, expect, test } from 'vitest';
 
 import type { Otio } from './edlFormats';
-import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
+import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, formatCsvSeconds, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
 import { readFixture, readFixtureBinary } from './test/util';
 import otioFixture from './test/fixtures/otio';
 
@@ -270,6 +270,16 @@ const csvTimestampStr = `\
 1.01,1.99,E
 0:2,0:3,F
 `;
+
+it('preserves fractional seconds when reimporting a CSV export', () => {
+  const segments = [
+    { start: 0, end: 1e-7, name: 'Small offset' },
+    { start: 1001 / 30000, end: 2002 / 30000, name: 'One frame' },
+    { start: 1.0001, end: 1.0009, name: 'Short segment' },
+  ];
+
+  expect(parseCsv(formatCsvSeconds(segments), parseCsvTime)).toStrictEqual(segments);
+});
 
 it('parses csv with timestamps', () => {
   const parsed = parseCsv(csvTimestampStr, parseCsvTime);

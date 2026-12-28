@@ -39,8 +39,10 @@ function parseTime(str: string) {
 }
 
 export function parseCsvTime(str: string) {
-  const parsed = parseTime(str.trim());
-  return parsed?.time;
+  const value = str.trim();
+  // Seconds exports retain more precision than the millisecond timestamp parser.
+  if (/^\d+(?:\.\d+)?(?:e-\d+)?$/.test(value)) return Number(value);
+  return parseTime(value)?.time;
 }
 
 export const getFrameValParser = (fps: number) => (str: string) => {
