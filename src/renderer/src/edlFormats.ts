@@ -10,7 +10,7 @@ import type { ICueSheet, ITrack } from 'cue-parser/lib/types';
 import { z } from 'zod';
 
 import { formatDuration } from './util/duration';
-import { invertSegments, sortSegments } from './segments';
+import { invertSegments, isDurationValid, sortSegments } from './segments';
 import type { GetFrameCount, SegmentBase, SegmentTags } from './types';
 import parseCmx3600 from './cmx3600';
 import { UserFacingError } from '../errors';
@@ -243,6 +243,12 @@ export function parseCuesheet(cuesheet: ICueSheet) {
 
     return { name: track.title, start: getTime(track) ?? 0, end, tags: { performer: track.performer, title: track.title } };
   });
+}
+
+export function finishLastCueTrack(tracks: SegmentBase[], duration: number | undefined) {
+  const last = tracks.at(-1);
+  if (!last || last.end != null || !isDurationValid(duration) || duration <= last.start) return tracks;
+  return [...tracks.slice(0, -1), { ...last, end: duration }];
 }
 
 // See https://github.com/mifi/lossless-cut/issues/993

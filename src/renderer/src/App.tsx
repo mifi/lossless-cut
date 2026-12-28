@@ -67,7 +67,7 @@ import {
 import { shouldCopyStreamByDefault, getAudioStreams, getRealVideoStreams, isAudioDefinitelyNotSupported, willPlayerProperlyHandleVideo, doesPlayerSupportHevcPlayback, getSubtitleStreams, enableVideoTrack, enableAudioTrack, canHtml5PlayerPlayStreams, isMatroska } from './util/streams';
 import { needsHvc1Tag } from './util/metadata';
 import { exportEdlFile, readEdlFile, loadLlcProject, askForEdlImport, isLlcProjectPath } from './edlStore';
-import { formatYouTube, getFrameCountRaw, formatTsvHuman } from './edlFormats';
+import { formatYouTube, getFrameCountRaw, formatTsvHuman, finishLastCueTrack } from './edlFormats';
 import {
   getOutPath, getOutDir,
   isStoreBuild, dragPreventer,
@@ -1397,10 +1397,10 @@ function App() {
 
   const loadEdlFile = useCallback(async ({ path, type, append = false }: { path: string, type: EdlFileType, append?: boolean }) => {
     console.log('Loading EDL file', type, path, append);
-    // cannot clamDuration because the duration is null (if no file loaded) or duration of a different file (if switching files)
-    // because of how react state works
-    loadCutSegments({ segments: await readEdlFile({ type, path, fps: detectedFps }), append });
-  }, [detectedFps, loadCutSegments]);
+    const segments = await readEdlFile({ type, path, fps: detectedFps });
+    // Only appending targets the open media. During a file switch the duration can still belong to the previous file.
+    loadCutSegments({ segments: append && type === 'cue' ? finishLastCueTrack(segments, fileDuration) : segments, append });
+  }, [detectedFps, loadCutSegments, fileDuration]);
 
   const loadSubtitleTrackToSegments = useCallback(async (streamId: number) => {
     invariant(filePath != null);
