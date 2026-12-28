@@ -132,6 +132,12 @@ export const configSchema = z.object({
 });
 export type Config = z.infer<typeof configSchema>;
 
+export interface ApiActionResponse {
+  id: number
+  result?: unknown
+  error?: string
+}
+
 export interface ApiActionRequest {
   id: number
   action: string
