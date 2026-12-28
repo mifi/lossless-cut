@@ -222,6 +222,11 @@ function getPerStreamFlags({ stream, outputIndex, outFormat, manuallyCopyDisposi
 
 export type AllFilesStreamMeta = Record<string, Pick<AllFilesMeta[string], 'streams'>>;
 
+// FFmpeg reports MP4/MOV track titles as "name". An empty edit explicitly clears a tag.
+export const getTrackTitle = (tags: FFprobeStream['tags'], edits?: StreamParams['metadata']) => (
+  edits?.['title'] ?? tags?.title ?? edits?.['name'] ?? tags?.['name']
+);
+
 export const getStreamById = ({ allFilesMeta, streamId, path }: {
   allFilesMeta: AllFilesStreamMeta,
   streamId: number,
