@@ -62,6 +62,14 @@ LosslessCut default project file `.llc` is in a JSON5 format. It contains inform
 
 Same as CSV but `<tab>` instead.
 
+### Subtitles (SRT)
+
+**File → Import project → Subtitles (SRT)** creates a segment for each subtitle cue. The cue text becomes the segment label.
+
+**File → Export project → Subtitles (SRT)** writes the selected segments as subtitles using their labels and times on the source timeline. For example, a segment labeled `Intro` from 10 to 15 seconds produces a cue at `00:00:10,000 --> 00:00:15,000`, even if the merged video starts with that segment.
+
+This command doesn't retime an external SRT file to match the merged video. To save a subtitle track from a video, see [Extract a single track](troubleshooting.md#extract-single-track-as-format).
+
 ## More
 
 - [🚀 Getting started](getting-started.md)
