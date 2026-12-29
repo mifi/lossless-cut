@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 
-import { enableAudioTrack, enableVideoTrack, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
+import { enableAudioTrack, enableVideoTrack, getAudioCutOptions, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
 import type { FFprobeStreamDisposition } from '../../../common/ffprobe';
 import type { ChromiumHTMLVideoElement, LiteFFprobeStream } from '../types';
 
@@ -233,6 +233,34 @@ test('isCopyingOnlyAudioStreams, false when copying video, subtitles, unknown st
   expect(isCopyingOnlyAudioStreams({ allFilesMeta, copyFileStreams: [{ path, streamIds: [1, 99] }] })).toBe(false);
   expect(isCopyingOnlyAudioStreams({ allFilesMeta, copyFileStreams: [{ path, streamIds: [] }] })).toBe(false);
   expect(isCopyingOnlyAudioStreams({ allFilesMeta, copyFileStreams: [] })).toBe(false);
+});
+
+test('keyframe cut discards audio before the cut when the video is disabled (#3431)', () => {
+  const options = (streamIds: number[]) => getAudioCutOptions({ cuttingStart: true, ssBeforeInput: true, allFilesMeta, copyFileStreams: [{ path, streamIds }] });
+  const args = ['-copypriorss:a', '0', '-copyinkf:a', '-abort_on', 'empty_output'];
+  expect(options([1])).toStrictEqual({ args, checkForAudio: false });
+  expect(options([1, 4])).toStrictEqual({ args, checkForAudio: false });
+  const withCover = { args: [...args, '-bsf:v', 'setts=pts=0:dts=0'], checkForAudio: true };
+  expect(options([0, 1])).toStrictEqual(withCover);
+  expect(options([0, 1, 4])).toStrictEqual(withCover);
+  expect(options([1, 2])).toStrictEqual({ args: [] }); // keep audio in sync with the video
+  expect(options([1, 7])).toStrictEqual({ args: [] }); // subtitles
+  expect(options([1, 6])).toStrictEqual({ args: [] }); // data
+  expect(options([0])).toStrictEqual({ args: [] }); // cover art alone
+  expect(options([1, 99])).toStrictEqual({ args: [] });
+});
+
+test('audio cut flags leave other seek modes and inputs alone', () => {
+  const opts = { cuttingStart: true, ssBeforeInput: true, allFilesMeta, copyFileStreams: [{ path, streamIds: [1] }] };
+  expect(getAudioCutOptions({ ...opts, cuttingStart: false })).toStrictEqual({ args: [] });
+  expect(getAudioCutOptions({ ...opts, ssBeforeInput: false })).toStrictEqual({ args: ['-copyinkf'] });
+  expect(getAudioCutOptions({ ...opts, copyFileStreams: [...opts.copyFileStreams, { path: 'other', streamIds: [] }] })).toStrictEqual(getAudioCutOptions(opts));
+  expect(getAudioCutOptions({ ...opts, allFilesMeta: { [path]: { streams: streams1.slice(0, 2) } } })).toStrictEqual({ args: [] }); // audio file with cover art
+  expect(getAudioCutOptions({
+    ...opts,
+    allFilesMeta: { ...allFilesMeta, other: { streams: streams1 } },
+    copyFileStreams: [...opts.copyFileStreams, { path: 'other', streamIds: [4] }],
+  })).toStrictEqual({ args: [] });
 });
 
 test('getKeyframeCutSeekCompensation', () => {

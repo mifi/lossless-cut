@@ -359,6 +359,41 @@ export const getRealVideoStreams = <T extends Pick<FFprobeStream, 'codec_type' |
 export const getSubtitleStreams = <T extends Pick<FFprobeStream, 'codec_type'>>(streams: T[]) => streams.filter((stream) => stream.codec_type === 'subtitle');
 export const isGpsStream = (stream: Pick<FileStream, 'guessedType' | 'codec_type' | 'tags'>) => stream.codec_type === 'subtitle' && (stream.tags?.handler_name === '\u{10}DJI.Subtitle' || stream.guessedType === 'dji-gps-srt');
 
+export function isAudioOnlyCutFromVideo({ allFilesMeta, copyFileStreams }: {
+  allFilesMeta: AllFilesStreamMeta,
+  copyFileStreams: CopyfileStreams,
+}) {
+  const inputs = copyFileStreams.filter(({ streamIds }) => streamIds.length > 0);
+  if (inputs.length !== 1 || !isCopyingOnlyAudioStreams({ allFilesMeta, copyFileStreams })) return false;
+  const { path, streamIds } = inputs[0]!;
+  const streams = allFilesMeta[path]?.streams ?? [];
+  return getRealVideoStreams(streams).length > 0 && getAudioStreams(streams).some(({ index }) => streamIds.includes(index));
+}
+
+export function getAudioCutOptions({ cuttingStart, ssBeforeInput, ...selection }: {
+  cuttingStart: boolean,
+  ssBeforeInput: boolean,
+  allFilesMeta: AllFilesStreamMeta,
+  copyFileStreams: CopyfileStreams,
+}) {
+  if (!cuttingStart) return { args: [] };
+  if (!ssBeforeInput) return { args: isCopyingOnlyAudioStreams(selection) ? ['-copyinkf'] : [] };
+  if (!isAudioOnlyCutFromVideo(selection)) return { args: [] };
+
+  // An input seek can land on the previous video keyframe even when the video is disabled (#3431).
+  // Keep the fast seek but discard earlier audio. Keep non-keyframe audio just like in normal cut.
+  const args = ['-copypriorss:a', '0', '-copyinkf:a', '-abort_on', 'empty_output'];
+  const hasCover = isCopyingThumbnailStream(selection);
+  // The only video here is cover art. A negative timestamp on it can delay all audio in Matroska.
+  if (hasCover) args.push('-bsf:v', 'setts=pts=0:dts=0');
+  return {
+    args,
+    // A cover alone counts as non-empty. Requiring every stream to have packets would reject
+    // valid audio if another track ends early, so check for audio separately in this case.
+    checkForAudio: hasCover,
+  };
+}
+
 // videoTracks/audioTracks seems to be 1-indexed, while ffmpeg is 0-indexes
 const getHtml5TrackId = (ffmpegTrackIndex: number) => String(ffmpegTrackIndex + 1);
 
