@@ -1,0 +1,16 @@
+PERFORMER "Test Artist"
+TITLE "Test Album"
+FILE "album.wav" WAVE
+  TRACK 01 AUDIO
+    TITLE "First"
+    INDEX 00 00:00:00
+    INDEX 01 00:02:00
+  TRACK 02 AUDIO
+    TITLE "Second"
+    INDEX 00 03:58:00
+    INDEX 01 04:00:00
+  TRACK 03 AUDIO
+    TITLE "Third"
+    INDEX 00 07:55:37
+    INDEX 01 08:00:00
+    INDEX 02 09:00:00
