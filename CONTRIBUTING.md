@@ -162,6 +162,14 @@ Prefer verifying over granting: a package that silently fails to build usually s
 confusing runtime error, but a blanket `enableScripts: true` gives every dependency in the
 tree the right to execute code at install time.
 
+### GitHub Actions lockfile
+
+[`.github/workflows/actions.lock`](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies)
+records the commit each workflow action resolves to, and every action a workflow uses must be
+listed in it. After adding or changing a `uses:` line, regenerate it at the repository root with
+the `gh actions-lock` extension (install it once with `gh extension install github/gh-actions-lock`),
+and commit it with the workflow change.
+
 ### i18n strings / Weblate
 
 Run `yarn scan-i18n` to get the newest English strings and push so Weblate gets them.
