@@ -227,7 +227,13 @@ function mapInputToOutputFormat(requestedFormat: string | undefined) {
   return requestedFormat;
 }
 
+const movUnsupportedAudioCodecs = new Set(['adpcm_ima_wav', 'adpcm_ms']);
+
 export function mapRecommendedDefaultFormat({ streams, sourceFormat }: { streams: FFprobeStream[], sourceFormat: string | undefined }) {
+  if (sourceFormat === 'mp4' && streams.some((stream) => movUnsupportedAudioCodecs.has(stream.codec_name))) {
+    return { format: 'matroska', message: i18n.t('This file contains an audio track that FFmpeg is unable to mux into the MP4 or MOV format, so MKV has been auto-selected as the default output format.') };
+  }
+
   // Certain codecs cannot be muxed by ffmpeg into mp4, but in MOV they can
   // so we default to MOV instead in those cases https://github.com/mifi/lossless-cut/issues/948
   if (sourceFormat === 'mp4' && streams.some((stream) => pcmAudioCodecs.includes(stream.codec_name))) {
