@@ -218,6 +218,51 @@ export function convertSegmentsToChaptersWithGaps(sortedSegments: (DefiniteSegme
   return sortSegments([...sortedSegments, ...invertedSegmentsWithoutName]);
 }
 
+export function getKeyframePreRollOffset({ desiredCutFrom, keyframeTime }: {
+  desiredCutFrom: number,
+  keyframeTime: number | undefined,
+}) {
+  if (keyframeTime == null || !Number.isFinite(desiredCutFrom) || !Number.isFinite(keyframeTime)) return 0;
+  return Math.max(0, desiredCutFrom - keyframeTime);
+}
+
+// When lossless keyframe cuts start before the requested cut point, each segment file
+// carries leading pre-roll footage before its intended start (#2646). Shifting subsequent
+// chapter boundaries forward by that pre-roll (and extending the preceding chapter) keeps
+// chapters contiguous and aligned with the requested cut points.
+export function buildChaptersFromSegmentDurations({ durations, defaultChapterNames, segmentStartOffsets }: {
+  durations: number[],
+  defaultChapterNames: (string | undefined)[],
+  segmentStartOffsets?: (number | undefined)[] | undefined,
+}) {
+  const chapters: { start: number, end: number, name: string | undefined }[] = [];
+  let timeAt = 0;
+
+  for (const [i, duration] of durations.entries()) {
+    const rawOffset = i > 0 ? segmentStartOffsets?.[i] : undefined;
+    const offset = rawOffset != null && Number.isFinite(rawOffset) && rawOffset > 0 && rawOffset < duration
+      ? rawOffset
+      : 0;
+    const start = timeAt + offset;
+    const end = timeAt + duration;
+
+    const prevChapter = chapters.at(-1);
+    if (offset > 0 && prevChapter != null) {
+      prevChapter.end = start;
+    }
+
+    chapters.push({
+      start,
+      end,
+      name: defaultChapterNames[i],
+    });
+
+    timeAt += duration;
+  }
+
+  return chapters;
+}
+
 export function getPlaybackAction({ playbackMode, currentTime, playingSegment }: {
   playbackMode: PlaybackMode,
   currentTime: number,

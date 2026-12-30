@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { getReadIntervalsArgs, parseFfprobePackets, parseStartTime } from './frames';
+import { getReadIntervalsArgs, parseFfprobePackets, parseLeadingVideoOffset, parseStartTime } from './frames';
 
 
 test('parseStartTime', () => {
@@ -36,4 +36,56 @@ test('parseFfprobePackets', () => {
 
   expect(parseFfprobePackets({ packets, startTime: 0 })[0]!.time).toBe(6.4);
   expect(parseFfprobePackets({ startTime: 0 })).toStrictEqual([]);
+});
+
+test('parseLeadingVideoOffset', () => {
+  // B-frame H.264 + AAC segment: opening video packet starts after earliest audio packet
+  expect(parseLeadingVideoOffset({
+    packets: [
+      { stream_index: 0, codec_type: 'video', pts_time: '0.080000' },
+      { stream_index: 1, codec_type: 'audio', pts_time: '0.008000' },
+      { stream_index: 1, codec_type: 'audio', pts_time: '0.029000' },
+      { stream_index: 0, codec_type: 'video', pts_time: '0.200000' },
+    ],
+    videoStreamIndex: 0,
+    videoStartTime: '0.080000',
+  })).toBeCloseTo(0.072, 6);
+
+  // Open-GOP / out-of-order B-frame: uses earliest video packet PTS
+  expect(parseLeadingVideoOffset({
+    packets: [
+      { stream_index: 0, codec_type: 'video', pts_time: '0.120000' },
+      { stream_index: 1, codec_type: 'audio', pts_time: '0.000000' },
+      { stream_index: 0, codec_type: 'video', pts_time: '0.080000' },
+    ],
+    videoStreamIndex: 0,
+  })).toBeCloseTo(0.08, 6);
+
+  // Ignores unrelated subtitle / attached_pic packets at t=0
+  expect(parseLeadingVideoOffset({
+    packets: [
+      { stream_index: 2, codec_type: 'subtitle', pts_time: '0.000000' },
+      { stream_index: 3, codec_type: 'video', pts_time: '0.000000' },
+      { stream_index: 0, codec_type: 'video', pts_time: '0.080000' },
+    ],
+    videoStreamIndex: 0,
+  })).toBe(0);
+
+  // No-B-frame / video-ahead-of-audio / empty / invalid inputs clamp to 0
+  expect(parseLeadingVideoOffset({
+    packets: [
+      { stream_index: 0, codec_type: 'video', pts_time: '0.000000' },
+      { stream_index: 1, codec_type: 'audio', pts_time: '0.013000' },
+    ],
+    videoStreamIndex: 0,
+  })).toBe(0);
+  expect(parseLeadingVideoOffset({ packets: [], videoStreamIndex: 0 })).toBe(0);
+  expect(parseLeadingVideoOffset({ packets: [{ stream_index: 0, codec_type: 'video', pts_time: 'N/A' }], videoStreamIndex: 0 })).toBe(0);
+
+  // Falls back to stream start_time if no video packets appear in the probe window
+  expect(parseLeadingVideoOffset({
+    packets: [{ stream_index: 1, codec_type: 'audio', pts_time: '0.000000' }],
+    videoStreamIndex: 0,
+    videoStartTime: '0.080000',
+  })).toBeCloseTo(0.08, 6);
 });
