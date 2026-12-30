@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 
-import { enableAudioTrack, enableVideoTrack, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
+import { getTrackTitle, enableAudioTrack, enableVideoTrack, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensation, getMapStreamsArgs, getStreamIdsToCopy, isCopyingOnlyAudioStreams, hasFileEdits, hasStreamEdits } from './streams';
 import type { FFprobeStreamDisposition } from '../../../common/ffprobe';
 import type { ChromiumHTMLVideoElement, LiteFFprobeStream } from '../types';
 
@@ -294,4 +294,15 @@ test('enableAudioTrack', () => {
   expect(video.audioTracks.map((t) => t.enabled)).toStrictEqual([false, true]);
   enableAudioTrack(video, undefined);
   expect(video.audioTracks.map((t) => t.enabled)).toStrictEqual([true, false]);
+});
+
+test('track titles reflect edits and fall back to the MP4 track name', () => {
+  const tags = { name: 'Dialogue' };
+  expect(getTrackTitle(tags)).toBe('Dialogue');
+  expect(getTrackTitle({ ...tags, title: 'Original' })).toBe('Original');
+  expect(getTrackTitle(tags, { name: 'Commentary' })).toBe('Commentary');
+  expect(getTrackTitle(tags, { title: 'Override' })).toBe('Override');
+  expect(getTrackTitle(tags, { title: '' })).toBe('');
+  expect(getTrackTitle(tags, { name: '' })).toBe('');
+  expect(getTrackTitle({ handler_name: 'SoundHandler' })).toBeUndefined();
 });

@@ -15,7 +15,7 @@ import AutoExportToggler from './components/AutoExportToggler';
 import Select from './components/Select';
 import type { FileStream } from './ffmpeg';
 import { getStreamFps } from './ffmpeg';
-import { getActiveDisposition, attachedPicDisposition, isGpsStream, isMov, hasFileEdits, hasStreamEdits } from './util/streams';
+import { getTrackTitle, getActiveDisposition, attachedPicDisposition, isGpsStream, isMov, hasFileEdits, hasStreamEdits } from './util/streams';
 import { fileMetadataKeys, getCodecTagSuggestions, getCopyableMetadata, getEffectiveMetadata, getLanguageSuggestions, getNonNativeMovMetadataKeys, isValidCodecTag, isValidCreationTime, isValidLanguageCode, needsHvc1Tag, streamMetadataKeys } from './util/metadata';
 import useUserSettings from './hooks/useUserSettings';
 import TagEditor, { cancelTagEditOnEscape } from './components/TagEditor';
@@ -569,7 +569,7 @@ const Stream = memo(({ filePath, stream, onToggle, toggleCopyStreamIds, copyStre
 
   const streamFps = stream.codec_type === 'audio' ? undefined : getStreamFps(stream);
   const sampleRate = Number(stream.sample_rate);
-  const title = stream.tags?.title;
+  const title = getTrackTitle(stream.tags, streamParams?.metadata);
 
   const onClick = () => onToggle?.(stream.index);
 
