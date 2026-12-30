@@ -62,6 +62,12 @@ LosslessCut default project file `.llc` is in a JSON5 format. It contains inform
 
 Same as CSV but `<tab>` instead.
 
+### MPlayer EDL
+
+**File → Export project → MPlayer EDL** writes the ranges to skip during playback, in seconds. The selected segments are the ranges to keep. Export requires a known media duration.
+
+Some MPlayer builds may repeatedly seek when the final skip ends at EOF. For the MP4 that reproduced this on Windows MPlayer r38677, `mplayer -demuxer mov -edl cuts.edl video.mp4` completed playback. LosslessCut can reimport the EDL, and MEncoder can apply it with `-hr-edl-seek`.
+
 ## More
 
 - [🚀 Getting started](getting-started.md)
