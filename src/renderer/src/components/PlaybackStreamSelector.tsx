@@ -1,9 +1,10 @@
-import type { ChangeEventHandler, ChangeEvent } from 'react';
+import type { ChangeEventHandler, ChangeEvent, MouseEventHandler } from 'react';
 import { memo, useState, useCallback, useRef, useEffect } from 'react';
 import { MdSubtitles } from 'react-icons/md';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
 
+import Button from './Button';
 import Select from './Select';
 import Switch from './Switch';
 import styles from './PlaybackStreamSelector.module.css';
@@ -58,6 +59,12 @@ function PlaybackStreamSelector({
     onActiveAudioStreamsChange(newActiveAudioStreamIndexes);
   }, [activeAudioStreamIndexes, onActiveAudioStreamsChange, resetTimer]);
 
+  const handleEnableAllAudioStreams = useCallback<MouseEventHandler<HTMLButtonElement>>((e) => {
+    resetTimer();
+    onActiveAudioStreamsChange(new Set(audioStreams.map((stream) => stream.index)));
+    e.currentTarget.blur();
+  }, [audioStreams, onActiveAudioStreamsChange, resetTimer]);
+
   const onIconClick = useCallback(() => {
     resetTimer();
     setControlVisible((v) => !v);
@@ -105,7 +112,19 @@ function PlaybackStreamSelector({
 
           {audioStreams.length > 0 && (
             <div style={{ margin: '0 .5em' }}>
-              <div style={{ marginBottom: '.3em' }}>{t('Audio track')}</div>
+              <div style={{ marginBottom: '.3em' }}>
+                {t('Audio track')}
+                {audioStreams.length > 1 && (
+                  <Button
+                    style={{ marginLeft: '.5em' }}
+                    title={t('Enable all audio tracks for playback')}
+                    disabled={audioStreams.every((stream) => activeAudioStreamIndexes.has(stream.index))}
+                    onClick={handleEnableAllAudioStreams}
+                  >
+                    {t('All')}
+                  </Button>
+                )}
+              </div>
 
               {audioStreams.map((audioStream, i) => (
                 <div key={audioStream.index}>
