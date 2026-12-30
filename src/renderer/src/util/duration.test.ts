@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 
-import { formatDuration, isExactTimecodeMatch, parseDuration } from './duration';
+import { formatDuration, isExactTimecodeMatch, parseDuration, parseShiftValue } from './duration';
 
 it('should format duration properly', () => {
   expect(formatDuration({ seconds: 1.5, fps: 30 })).toBe('00:00:01.15');
@@ -52,6 +52,33 @@ it('should format and parse duration with correct rounding', () => {
   // https://github.com/mifi/lossless-cut/issues/254#issuecomment-2781652373
   expect(formatDuration({ seconds: parseDuration('71.2') })).toBe('00:01:11.200');
   expect(formatDuration({ seconds: parseDuration('1000') })).toBe('00:16:40.000');
+
+  // https://github.com/mifi/lossless-cut/issues/3166
+  expect(parseDuration('.5')).toBe(0.5);
+  expect(parseDuration('-.5')).toBe(-0.5);
+  expect(parseDuration(',5')).toBe(0.5);
+  expect(parseDuration('.21', 30)).toBe(parseDuration('0.21', 30));
+  expect(parseDuration('-.08', 30)).toBe(parseDuration('-0.08', 30));
+  expect(parseDuration(',08', 30)).toBe(parseDuration('0,08', 30));
+  expect(parseDuration('-,08', 30)).toBe(parseDuration('-0,08', 30));
+  expect(parseDuration('.')).toBeUndefined();
+  expect(parseDuration('-.')).toBeUndefined();
+  expect(parseDuration('01:.5')).toBeUndefined();
+  expect(parseDuration('potato')).toBeUndefined();
+});
+
+it('should parse shift segment dialog values', () => {
+  const parseFrameTimecode = (val: string) => parseDuration(val, 30);
+
+  expect(parseShiftValue('', parseFrameTimecode)).toStrictEqual({ ok: true, value: undefined });
+  expect(parseShiftValue(' ', parseFrameTimecode)).toStrictEqual({ ok: true, value: undefined });
+  expect(parseShiftValue('0', parseFrameTimecode)).toStrictEqual({ ok: true, value: undefined });
+  expect(parseShiftValue('.21', parseFrameTimecode)).toStrictEqual({ ok: true, value: parseDuration('0.21', 30) });
+  expect(parseShiftValue('-.08', parseFrameTimecode)).toStrictEqual({ ok: true, value: parseDuration('-0.08', 30) });
+  expect(parseShiftValue('+.08', parseFrameTimecode)).toStrictEqual({ ok: true, value: parseDuration('0.08', 30) });
+  expect(parseShiftValue('potato', parseFrameTimecode)).toStrictEqual({ ok: false });
+  expect(parseShiftValue('--5', parseFrameTimecode)).toStrictEqual({ ok: false });
+  expect(parseShiftValue('potato', parseFloat)).toStrictEqual({ ok: false });
 });
 
 it('should detect complete timecodes for the active format', () => {
