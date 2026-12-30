@@ -10,7 +10,7 @@ import { flacEncodeArgs, getEffectiveAvoidNegativeTs, getKeyframeCutSeekCompensa
 import { needsSmartCut, getCodecParams } from '../smartcut';
 import { getGuaranteedSegments, isDurationValid } from '../segments';
 import type { FFprobeStream } from '../../../common/ffprobe';
-import type { AvoidNegativeTs, FfmpegHwAccel, Html5ifyMode, PreserveMetadata } from '../../../common/types';
+import type { AvoidNegativeTs, FfmpegHwAccel, Html5ifyFormat, Html5ifyMode, PreserveMetadata } from '../../../common/types';
 import { deleteDispositionValue } from '../types';
 import type { AllFilesMeta, Chapter, CopyfileStreams, LiteFFprobeStream, ParamsByFile, SegmentToExport } from '../types';
 import type { LossyMode } from '../../../main';
@@ -816,10 +816,11 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
     await transferTimestamps({ inPath: filePathArg, outPath, duration, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart });
   }, [appendFfmpegCommandLog, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart]);
 
-  const html5ify = useCallback(async ({ customOutDir, filePath: filePathArg, speed, hasAudio, hasVideo, onProgress }: {
+  const html5ify = useCallback(async ({ customOutDir, filePath: filePathArg, speed, format, hasAudio, hasVideo, onProgress }: {
     customOutDir: string | undefined,
     filePath: string,
     speed: Html5ifyMode,
+    format?: Html5ifyFormat | undefined,
     hasAudio: boolean,
     hasVideo: boolean,
     onProgress: (p: number) => void,
@@ -832,7 +833,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
       return path;
     }
 
-    const outPath = getHtml5ifiedPath(customOutDir, filePathArg, speed);
+    const outPath = getHtml5ifiedPath(customOutDir, filePathArg, speed, format);
     invariant(outPath != null);
 
     let audio: 'hq' | 'lq' | 'copy' | undefined;
@@ -902,6 +903,9 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
         // eslint-disable-next-line unicorn/prefer-ternary
         if (isMac) {
           audioArgs = ['-acodec', 'aac_at', '-b:a', '192k'];
+        } else if (format === 'mp4') {
+          // many mp4 players don't support flac
+          audioArgs = ['-acodec', 'aac', '-b:a', '192k'];
         } else {
           audioArgs = [...flacEncodeArgs];
         }
@@ -911,6 +915,8 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
         // eslint-disable-next-line unicorn/prefer-ternary
         if (isMac) {
           audioArgs = ['-acodec', 'aac_at', '-ar', '44100', '-ac', '2', '-b:a', '96k'];
+        } else if (format === 'mp4') {
+          audioArgs = ['-acodec', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '96k'];
         } else {
           audioArgs = [...flacEncodeArgs, '-ar', '11025', '-ac', '2'];
         }

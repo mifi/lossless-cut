@@ -138,6 +138,9 @@ export interface ApiActionRequest {
   args?: unknown[] | undefined,
 }
 
+// matroska supports almost any codec, but some players and editors only accept mp4
+export type Html5ifyFormat = 'matroska' | 'mp4';
+
 export type Html5ifyMode = 'fastest' | 'fast-audio-remux' | 'fast-audio' | 'fast' | 'slow' | 'slow-audio' | 'slowest';
 
 export const openFilesActionArgsSchema = z.tuple([z.string().array()]);
