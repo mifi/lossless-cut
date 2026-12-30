@@ -25,3 +25,21 @@ export const parseFfprobePackets = ({ packets, startTime }: {
     time: parseFloat(p.pts_time ?? '') - startTime,
   }))
   .filter((p) => !Number.isNaN(p.time));
+
+// Applies the "Shift all start times" / "Shift all end times" export options
+export function adjustCutTimes({ cutFrom, cutTo, cutFromAdjustmentFrames, cutToAdjustmentFrames, frameDuration }: {
+  cutFrom: number,
+  cutTo: number,
+  cutFromAdjustmentFrames: number,
+  cutToAdjustmentFrames: number,
+  frameDuration: number,
+}) {
+  const cutFromWithAdjustment = cutFrom + cutFromAdjustmentFrames * frameDuration;
+  const cutToWithAdjustment = cutTo + cutToAdjustmentFrames * frameDuration;
+
+  // ffmpeg >= 8.1 rejects a negative `-t`, e.g. with cut from/to adjustment on a short segment, so ensure at least one frame.
+  // But no more than 1/30 sec, because a frame can be longer than the segment (e.g. a still image with audio)
+  const minDuration = Math.min(frameDuration, 1 / 30);
+
+  return { cutFromWithAdjustment, cutDuration: Math.max(cutToWithAdjustment - cutFromWithAdjustment, minDuration) };
+}
