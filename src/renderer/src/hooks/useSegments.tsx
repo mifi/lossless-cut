@@ -730,11 +730,15 @@ function useSegments({ filePath, workingRef, setWorking, setProgress, videoStrea
     const fileSize = getFileSize(mainFileMeta.format);
     invariant(fileSize != null);
     const segmentDuration = await createFixedByteSixedSegmentsDialog({ fileDuration, fileSize });
-    if (segmentDuration == null) return;
+    if (segmentDuration == null || segmentDuration <= 0) return;
+    const { start, duration } = currentCutSegOrWholeTimeline;
+    // check before deleting the current segment, so that it's not lost if we fail
+    if (duration / segmentDuration > maxSegmentsAllowed) throw new UserFacingError(i18n.t('Tried to create too many segments (max {{maxSegmentsAllowed}}.)', { maxSegmentsAllowed }));
+    if (segmentDuration >= duration) return; // already smaller than the requested size, nothing to split
     deleteCurrentCutSeg();
-    const segments = makeDurationSegments(segmentDuration, currentCutSegOrWholeTimeline.duration);
-    loadCutSegments({ segments: offsetSegments(segments, currentCutSegOrWholeTimeline.start), append: true, getNextCurrentSegIndex: (edl) => edl.length - 1, clampDuration: fileDuration });
-  }, [checkFileOpened, currentCutSegOrWholeTimeline.duration, currentCutSegOrWholeTimeline.start, deleteCurrentCutSeg, fileDuration, loadCutSegments, mainFileMeta]);
+    const segments = makeDurationSegments(segmentDuration, duration);
+    loadCutSegments({ segments: offsetSegments(segments, start), append: true, getNextCurrentSegIndex: (edl) => edl.length - 1, clampDuration: fileDuration });
+  }, [checkFileOpened, currentCutSegOrWholeTimeline, deleteCurrentCutSeg, fileDuration, loadCutSegments, mainFileMeta]);
 
   const getSegEstimatedSize = useCallback((segment: Pick<StateSegment, 'start' | 'end'>) => {
     if (mainFileMeta == null || !isDurationValid(fileDuration) || segment.end == null) return undefined;
