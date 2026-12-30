@@ -9,7 +9,7 @@ import sortBy from 'lodash/sortBy';
 import type { ICueSheet, ITrack } from 'cue-parser/lib/types';
 import { z } from 'zod';
 
-import { formatDuration } from './util/duration';
+import { formatDuration, parseDuration } from './util/duration';
 import { invertSegments, sortSegments } from './segments';
 import type { GetFrameCount, SegmentBase, SegmentTags } from './types';
 import parseCmx3600 from './cmx3600';
@@ -166,13 +166,15 @@ export async function parseCutlist(clStr: string) {
 }
 
 export async function parseMplayerEdl(text: string) {
+  const parseEdlTime = (value: string) => (value.includes(':') ? parseDuration(value) : parseFloat(value));
+
   const allRows = text.split('\n').flatMap((line) => {
     const match = /^\s*(\S+)\s+(\S+)\s+([0-3])\s*$/.exec(line);
     if (!match) return [];
-    const start = parseFloat(match[1]!);
-    const end = parseFloat(match[2]!);
+    const start = parseEdlTime(match[1]!);
+    const end = parseEdlTime(match[2]!);
     const type = parseInt(match[3]!, 10);
-    if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || end < 0 || start >= end) return [];
+    if (start == null || end == null || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= end) return [];
     return [{ start, end, type }];
   });
 
