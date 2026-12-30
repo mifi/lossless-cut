@@ -574,7 +574,7 @@ function App() {
 
   const { thumbnailsSorted, setThumbnails } = useThumbnails({ filePath, zoomedDuration, zoomWindowStartTime, showThumbnails });
 
-  const { neighbouringKeyFrames, findNearestKeyFrameTime, keyframeByNumber, readAllKeyframes } = useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream: activeVideoStream, detectedFps, ffmpegExtractWindow, maxKeyframes, currentCutSegOrWholeTimeline, setWorking, setMaxKeyframes, handleError });
+  const { neighbouringKeyFrames, findNearestKeyFrameTime, findKeyframeSeekTime, keyframeByNumber, readAllKeyframes } = useKeyframes({ keyframesEnabled, filePath, commandedTime, videoStream: activeVideoStream, detectedFps, ffmpegExtractWindow, maxKeyframes, currentCutSegOrWholeTimeline, setWorking, setMaxKeyframes, handleError });
   const { waveforms, overviewWaveform, renderOverviewWaveform } = useWaveform({ filePath, relevantTime, waveformEnabled, audioStream: activeAudioStreams[0], ffmpegExtractWindow, fileDuration });
 
   const currentFrame = useMemo(() => {
@@ -1578,10 +1578,10 @@ function App() {
 
   const seekClosestKeyframe = useCallback((direction: number) => {
     const sigma = detectedFps ? (1 / detectedFps) : 0.1; // because we don't want it to find the keyframe we're currently at.
-    const time = findNearestKeyFrameTime({ time: getRelevantTime() + direction * sigma, direction });
+    const time = findKeyframeSeekTime({ time: getRelevantTime() + direction * sigma, direction });
     if (time == null) return;
     seekAbs(time);
-  }, [detectedFps, findNearestKeyFrameTime, getRelevantTime, seekAbs]);
+  }, [detectedFps, findKeyframeSeekTime, getRelevantTime, seekAbs]);
 
   const onTimelineWheel = useTimelineScroll({ wheelSensitivity, mouseWheelZoomModifierKey, mouseWheelFrameSeekModifierKey, mouseWheelKeyframeSeekModifierKey, invertTimelineScroll, zoomRel, seekRel, shortStep, seekClosestKeyframe });
 
