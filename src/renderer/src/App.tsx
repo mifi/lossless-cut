@@ -2070,7 +2070,7 @@ function App() {
       seekAccelerationRef.current *= keyboardSeekAccFactor;
     }
 
-    // Actions may be async: callers must await them, so that their errors are handled (see runMainAction)
+    // Actions may be async: callers must await them, so that their errors are handled (see getKeyboardAction and actionWithCatch)
     const ret: Record<MainKeyboardAction, () => unknown> = {
       // NOTE: Do not change these keys because users have bound keys by these names in their config files
       // For actions, see also KeyboardShortcuts.jsx
