@@ -725,14 +725,16 @@ function useSegments({ filePath, workingRef, setWorking, setProgress, videoStrea
   }, [checkFileOpened, currentCutSegOrWholeTimeline.duration, currentCutSegOrWholeTimeline.start, deleteCurrentCutSeg, fileDuration, loadCutSegments, parseTimecode, timecodePlaceholder]);
 
   const createFixedByteSizedSegments = useCallback(async () => {
-    if (!checkFileOpened() || !isDurationValid(fileDuration)) return;
+    if (!checkFileOpened() || !isDurationValid(fileDuration) || currentCutSegOrWholeTimeline.duration <= 0) return;
     invariant(mainFileMeta != null);
     const fileSize = getFileSize(mainFileMeta.format);
     invariant(fileSize != null);
     const segmentDuration = await createFixedByteSixedSegmentsDialog({ fileDuration, fileSize });
     if (segmentDuration == null) return;
-    loadCutSegments({ segments: makeDurationSegments(segmentDuration, fileDuration), append: true, clampDuration: fileDuration });
-  }, [checkFileOpened, fileDuration, loadCutSegments, mainFileMeta]);
+    deleteCurrentCutSeg();
+    const segments = makeDurationSegments(segmentDuration, currentCutSegOrWholeTimeline.duration);
+    loadCutSegments({ segments: offsetSegments(segments, currentCutSegOrWholeTimeline.start), append: true, getNextCurrentSegIndex: (edl) => edl.length - 1, clampDuration: fileDuration });
+  }, [checkFileOpened, currentCutSegOrWholeTimeline.duration, currentCutSegOrWholeTimeline.start, deleteCurrentCutSeg, fileDuration, loadCutSegments, mainFileMeta]);
 
   const getSegEstimatedSize = useCallback((segment: Pick<StateSegment, 'start' | 'end'>) => {
     if (mainFileMeta == null || !isDurationValid(fileDuration) || segment.end == null) return undefined;
