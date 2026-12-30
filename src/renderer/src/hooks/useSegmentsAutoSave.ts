@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useDebounce } from 'use-debounce';
-import isEqual from 'lodash/isEqual';
 
 import isDev from '../isDev';
 import { saveLlcProject } from '../edlStore';
-import { mapSaveableSegments } from '../segments';
+import { getSegmentsToAutoSave } from '../segments';
 import { getSuffixedOutPath } from '../util';
 import type { StateSegment } from '../types';
 import { errorToast } from '../swal';
@@ -36,24 +35,18 @@ export default ({ autoSaveProjectFile, storeProjectInWorkingDir, filePath, custo
 
   const save = useCallback(async (saveOperation: typeof debouncedSaveOperation) => {
     try {
-      if (!autoSaveProjectFile
-        || saveOperation?.filePath == null
-        // Don't create llc file if no segments yet
-        || saveOperation.cutSegments.length === 0
-        // or if initial segment (and not deselected): https://github.com/mifi/lossless-cut/issues/2745#issuecomment-3979480707
-        || (saveOperation.cutSegments[0]?.initial && saveOperation.cutSegments[0].selected)
-      ) {
-        return;
-      }
+      if (!autoSaveProjectFile || saveOperation?.filePath == null) return;
 
-      if (lastSaveOperation.current && lastSaveOperation.current.projectFileSavePath === saveOperation.projectFileSavePath && isEqual(mapSaveableSegments(lastSaveOperation.current.cutSegments), mapSaveableSegments(saveOperation.cutSegments))) {
+      const lastSavedSegments = lastSaveOperation.current?.projectFileSavePath === saveOperation.projectFileSavePath ? lastSaveOperation.current.cutSegments : undefined;
+      const segmentsToSave = getSegmentsToAutoSave(saveOperation.cutSegments, lastSavedSegments);
+      if (segmentsToSave == null) {
         console.log('Segments unchanged, skipping save');
         return;
       }
 
-      console.log('Saving project file', saveOperation.projectFileSavePath, saveOperation.cutSegments);
-      await saveLlcProject({ savePath: saveOperation.projectFileSavePath, mediaFilePath: saveOperation.filePath, cutSegments: saveOperation.cutSegments });
-      lastSaveOperation.current = saveOperation;
+      console.log('Saving project file', saveOperation.projectFileSavePath, segmentsToSave);
+      await saveLlcProject({ savePath: saveOperation.projectFileSavePath, mediaFilePath: saveOperation.filePath, cutSegments: segmentsToSave });
+      lastSaveOperation.current = { ...saveOperation, cutSegments: segmentsToSave };
     } catch (err) {
       errorToast(i18n.t('Unable to save project file'));
       console.error('Failed to save project file', err);
@@ -72,7 +65,13 @@ export default ({ autoSaveProjectFile, storeProjectInWorkingDir, filePath, custo
   useEffect(() => {
     const previous = previousSaveOperation.current;
     previousSaveOperation.current = currentSaveOperation;
-    if (previous != null && previous.projectFileSavePath !== currentSaveOperation?.projectFileSavePath) save(previous);
+    if (previous == null || previous.projectFileSavePath === currentSaveOperation?.projectFileSavePath) return;
+
+    (async () => {
+      await save(previous);
+      // Forget what was saved, so that if the file is reopened but its project fails to load, we don't overwrite the project with an empty one
+      if (lastSaveOperation.current?.projectFileSavePath === previous.projectFileSavePath) lastSaveOperation.current = undefined;
+    })();
   }, [currentSaveOperation, save]);
 
   return {
