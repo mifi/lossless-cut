@@ -320,6 +320,12 @@ export async function getDefaultOutFormat({ filePath, fileMeta: { format } }: { 
   return mapInputToOutputFormat(assumedFormat);
 }
 
+// A Matroska header can list an audio stream with no packets. Stop after the first audio packet.
+export async function hasAudioPacket(filePath: string) {
+  const { stdout } = await runFfprobe(['-v', 'error', '-select_streams', 'a', '-read_intervals', '%+#1', '-show_entries', 'packet=stream_index', '-of', 'csv=p=0', filePath]);
+  return stdout.length > 0;
+}
+
 export async function readFileFfprobeMeta(filePath: string) {
   try {
     const { stdout } = await runFfprobe([

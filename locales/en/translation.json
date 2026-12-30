@@ -519,6 +519,7 @@
   "Next file": "Next file",
   "Next keyframe": "Next keyframe",
   "No": "No",
+  "No audio could be copied from this segment. Try extending it or selecting a different audio track.": "No audio could be copied from this segment. Try extending it or selecting a different audio track.",
   "No binding": "No binding",
   "No file is loaded": "No file is loaded",
   "No files found in folder": "No files found in folder",

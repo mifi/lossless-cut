@@ -20,7 +20,7 @@ Here's everything it can do, and what people use it for. Which functions are ava
 - Speed up or slow down a video or audio file ([by changing the FPS](https://github.com/mifi/lossless-cut/issues/1712)). Do this as a separate step, not while cutting.
 - Lossless crop and aspect ratio change of H.264/H.265 video (not all players respect it)
 
-Lossless cuts can only start at a keyframe, so a cut starts at the keyframe before your cut point, a fraction of a second up to several seconds earlier depending on the encoding. See [Troubleshooting](troubleshooting.md) for more.
+Lossless video cuts can only start at a keyframe, so a cut starts at the keyframe before your cut point, a fraction of a second up to several seconds earlier depending on the encoding. When exporting only audio from a single video file, cuts follow audio packet boundaries. See [Troubleshooting](troubleshooting.md) for more.
 
 ## Segments
 
