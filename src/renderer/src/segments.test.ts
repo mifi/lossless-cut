@@ -1,6 +1,6 @@
 import { test, it, expect, describe } from 'vitest';
 
-import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments } from './segments';
+import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments, isPlayingIntoNextSegment } from './segments';
 
 it('converts segments to chapters with gaps', () => {
   expect(convertSegmentsToChaptersWithGaps([
@@ -243,5 +243,24 @@ describe('combineOverlappingSegments', () => {
     ];
 
     expect(combineOverlappingSegments(segments)).toMatchSnapshot();
+  });
+});
+
+describe('isPlayingIntoNextSegment', () => {
+  const playingSegment = { end: 2 };
+
+  it('is true when playback has continued into an adjacent segment', () => {
+    expect(isPlayingIntoNextSegment({ currentTime: 2, playingSegment, nextSegment: { start: 2, end: 4 } })).toBe(true);
+    expect(isPlayingIntoNextSegment({ currentTime: 2.2, playingSegment, nextSegment: { start: 2, end: 4 } })).toBe(true);
+  });
+
+  it('is false when there is a gap, an overlap or a jump back', () => {
+    expect(isPlayingIntoNextSegment({ currentTime: 2.2, playingSegment, nextSegment: { start: 3, end: 4 } })).toBe(false);
+    expect(isPlayingIntoNextSegment({ currentTime: 2.2, playingSegment, nextSegment: { start: 1, end: 4 } })).toBe(false);
+    expect(isPlayingIntoNextSegment({ currentTime: 2.2, playingSegment, nextSegment: { start: 0, end: 2 } })).toBe(false);
+  });
+
+  it('is false when playback is already past the next segment', () => {
+    expect(isPlayingIntoNextSegment({ currentTime: 2.2, playingSegment, nextSegment: { start: 2, end: 2.1 } })).toBe(false);
   });
 });

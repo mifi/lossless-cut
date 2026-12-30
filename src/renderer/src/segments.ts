@@ -218,6 +218,18 @@ export function convertSegmentsToChaptersWithGaps(sortedSegments: (DefiniteSegme
   return sortSegments([...sortedSegments, ...invertedSegmentsWithoutName]);
 }
 
+// If the next segment starts exactly where the playing one ends, playback has already continued into it,
+// so there's no need to seek (which would replay a few frames and cause a stutter)
+export const isPlayingIntoNextSegment = ({ currentTime, playingSegment, nextSegment }: {
+  currentTime: number,
+  playingSegment: { end: number },
+  nextSegment: { start: number, end?: number | undefined },
+}) => (
+  nextSegment.start === playingSegment.end
+  && currentTime >= nextSegment.start
+  && nextSegment.end != null && currentTime < nextSegment.end
+);
+
 export function getPlaybackAction({ playbackMode, currentTime, playingSegment }: {
   playbackMode: PlaybackMode,
   currentTime: number,
