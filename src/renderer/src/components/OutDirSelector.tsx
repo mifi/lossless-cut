@@ -7,16 +7,43 @@ import useUserSettings from '../hooks/useUserSettings';
 import Select from './Select';
 import { DialogButton } from './Button';
 import { DirectoryAccessDeclinedError } from '../../errors';
+import { askForOutDir } from '../dialogs';
+const { join } = window.require('node:path');
+const { mkdir } = window.require('node:fs/promises');
 
 const changeMagicValue = nanoid();
+const changeWithDateMagicValue = nanoid();
+
+function getDate() {
+  const date = new Date()
+  return `${date.getDate()}-${date.getMonth() + 1}-${date.getFullYear()}`;
+}
 
 export default function OutDirSelector({ children }: { children: React.ReactNode }) {
   const { customOutDir, setCustomOutDir, recentCustomOutDirs, changeOutDir, setRecentCustomOutDirs, ensureWritableOutDirWithFilePath } = useUserSettings();
   const { t } = useTranslation();
 
+  const changeOutDirWithDate = useCallback(async () => {
+    const currnetDir = await askForOutDir(customOutDir);
+    if (currnetDir == null) {
+      return;
+    }
+    const outDirWithDate = join(currnetDir, getDate());
+    try {
+      await mkdir(outDirWithDate, {recursive: true})
+    } catch (err) {
+      if (err instanceof DirectoryAccessDeclinedError) return;
+      throw err;
+    }
+
+    setCustomOutDir(outDirWithDate);
+  }, [customOutDir, setCustomOutDir, t])
+
   const handleChange = useCallback<React.ChangeEventHandler<HTMLSelectElement>>(async (e) => {
     if (e.target.value === changeMagicValue) {
       changeOutDir();
+    } else if (e.target.value === changeWithDateMagicValue) {
+      await changeOutDirWithDate();
     } else {
       const newOutDir = e.target.value === '' ? undefined : e.target.value;
       try {
@@ -27,7 +54,7 @@ export default function OutDirSelector({ children }: { children: React.ReactNode
         throw err;
       }
     }
-  }, [changeOutDir, ensureWritableOutDirWithFilePath, setCustomOutDir]);
+  }, [changeOutDir, changeOutDirWithDate, ensureWritableOutDirWithFilePath, setCustomOutDir]);
 
   const history = useMemo(() => recentCustomOutDirs.filter((dir) => (customOutDir == null || dir !== customOutDir)), [customOutDir, recentCustomOutDirs]);
 
@@ -53,6 +80,7 @@ export default function OutDirSelector({ children }: { children: React.ReactNode
             {history.map((dir) => (
               <option key={dir} value={dir}>{dir}</option>
             ))}
+            <option value={changeWithDateMagicValue}>{t('Choose directory and create folder with date')}...</option>
           </Select>
 
           <Dialog.ButtonRow>

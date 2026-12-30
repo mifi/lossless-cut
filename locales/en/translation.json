@@ -115,6 +115,7 @@
   "Check for updates on startup?": "Check for updates on startup",
   "Choose cutting mode: Remove or keep selected segments from video when exporting?": "Choose cutting mode: Remove or keep selected segments from video when exporting",
   "Choose directory": "Choose directory",
+  "Choose directory and create folder with date": "Choose directory and create folder with date",
   "Cleaning up": "Cleaning up",
   "Cleanup files after export?": "Cleanup files after export",
   "Cleanup files?": "Cleanup files",
