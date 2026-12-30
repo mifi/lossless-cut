@@ -323,21 +323,23 @@ export async function detectSceneChanges({ filePath, streamId, minChange, onProg
   assert.ok(process.stdout != null);
   const rl = readline.createInterface({ input: process.stdout });
 
-  let lastTime: number | undefined;
+  let segmentStart = from;
 
   rl.on('line', (line) => {
-    const match = /^frame:\d+\s+pts:\d+\s+pts_time:([\d.]+)/.exec(line);
+    const match = /^frame:\d+\s+pts:\d+\s+pts_time:(\S+)/.exec(line);
     if (!match) return;
-    const time = parseFloat(match[1]!);
-    if (!Number.isNaN(time)) {
-      if (lastTime != null && time > lastTime) {
-        onSegmentDetected({ start: from + lastTime, end: from + time });
-      }
-      lastTime = time;
+    const time = from + Number(match[1]);
+    if (time > segmentStart && time < to) {
+      onSegmentDetected({ start: segmentStart, end: time });
+      segmentStart = time;
     }
   });
 
   await process;
+
+  if (segmentStart < to) {
+    onSegmentDetected({ start: segmentStart, end: to });
+  }
 
   return { ffmpegArgs: args };
 }

@@ -26,7 +26,7 @@ Lossless cuts can only start at a keyframe, so a cut starts at the keyframe befo
 
 - Segments, and markers (segments without an end)
 - Divide the timeline into segments of a length, a file size (X MB) or a number of segments, or randomized segments
-- Detect black scenes, silent audio and scene changes, and create segments from them
+- Detect black scenes, silent audio and scene changes, and create segments from them. Scene change detection splits the entire selected range, including the first and last scenes.
 - Create segments from keyframes, and from the file's chapters
 - Invert, split, duplicate, shift, shuffle and combine segments, fill the gaps between them, and align them to keyframes
 - Give segments labels and tags
