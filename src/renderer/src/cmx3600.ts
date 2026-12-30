@@ -20,6 +20,9 @@ export default function parseCmx3600(edlContent: string) {
     }
 
     const parts = line.trim().split(/\s+/);
+    // Transitions other than a cut have their duration before the timecodes, e.g. `D 030` (dissolve) or `W001 030` (wipe).
+    // The timecodes are always the last four fields, so drop anything in between.
+    if (parts.length > 8) parts.splice(4, parts.length - 8);
     if (parts.length >= 8) {
       events.push({
         eventNumber: parts[0]!,

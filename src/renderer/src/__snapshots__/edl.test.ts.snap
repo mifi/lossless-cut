@@ -12014,3 +12014,78 @@ exports[`parseEdlCmx3600 5`] = `
   },
 ]
 `;
+
+exports[`parseEdlCmx3600 6`] = `
+[
+  {
+    "end": 0,
+    "name": "001",
+    "start": 0,
+    "tags": {
+      "reel": "BL",
+      "trackType": "V",
+      "transition": "C",
+    },
+  },
+  {
+    "end": 15,
+    "name": "001",
+    "start": 10,
+    "tags": {
+      "reel": "AX",
+      "trackType": "V",
+      "transition": "D",
+    },
+  },
+  {
+    "end": 15,
+    "name": "002",
+    "start": 15,
+    "tags": {
+      "reel": "AX",
+      "trackType": "V",
+      "transition": "C",
+    },
+  },
+  {
+    "end": 64.4,
+    "name": "002",
+    "start": 60,
+    "tags": {
+      "reel": "AX",
+      "trackType": "V",
+      "transition": "D",
+    },
+  },
+  {
+    "end": 64.4,
+    "name": "003",
+    "start": 64.4,
+    "tags": {
+      "reel": "AX",
+      "trackType": "V",
+      "transition": "C",
+    },
+  },
+  {
+    "end": 155,
+    "name": "003",
+    "start": 150,
+    "tags": {
+      "reel": "AX",
+      "trackType": "V",
+      "transition": "W001",
+    },
+  },
+  {
+    "end": 160,
+    "name": "004",
+    "start": 155,
+    "tags": {
+      "reel": "AX",
+      "trackType": "V",
+      "transition": "C",
+    },
+  },
+]
+`;
