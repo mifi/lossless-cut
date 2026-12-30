@@ -34,4 +34,16 @@ export function adjustRate(playbackRate: number, direction: number, multiplier?:
   return clamp(newRate, 0.1, 16);
 }
 
+/**
+Switches between the normal rate and the last custom rate
+@param {number} playbackRate current playback rate
+@param {number} normalRate the rate that counts as normal speed
+@param {number} [customRate] the last rate chosen by the user, if any
+@returns the rate to switch to
+*/
+export function toggleRate(playbackRate: number, normalRate: number, customRate: number | undefined) {
+  if (playbackRate !== normalRate) return normalRate;
+  return customRate ?? normalRate;
+}
+
 export default adjustRate;

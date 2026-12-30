@@ -51,6 +51,7 @@ Lossless cuts can only start at a keyframe, so a cut starts at the keyframe befo
 - Extract all tracks from a file into separate files: video, audio, subtitles, attachments and others
 - Keep data tracks, like GoPro telemetry (GPMF)
 - Choose the video and audio tracks for playback, and play several audio tracks at once
+- Change the playback speed, and switch between normal and your last custom speed with one key
 - View subtitles
 
 ## Metadata
