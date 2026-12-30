@@ -115,16 +115,25 @@ it('formatYouTube 2', () => {
 // https://kodi.wiki/view/Edit_decision_list
 // eslint-disable-next-line unicorn-js/prefer-https -- TODO fix (new rule in @mifi/lint-config)
 // http://www.mplayerhq.hu/DOCS/HTML/en/edl.html
+it('parses timestamps in MPlayer EDL without losing cuts within the same minute', async () => {
+  const segments = await parseMplayerEdl(`\
+00:01:02.5  00:01:05  0
+1           4:15.3    2
+7:00        13:42     3
+2:bad       6:00      1
+`);
+
+  expect(segments.map(({ start, end, name }) => ({ start, end, name }))).toStrictEqual([
+    { start: 0, end: 62.5, name: 'Cut' },
+    { start: 65, end: undefined, name: 'Cut' },
+    { start: 1, end: 255.3, name: 'Scene Marker' },
+    { start: 420, end: 822, name: 'Commercial Break' },
+  ]);
+});
+
 it('parseMplayerEdl', async () => {
-  // TODO support more durations (frames and timestamps):
+  // TODO support frame numbers and single-time scene markers:
   /*
-  const str = `\
-5.3     7.1     0
-15      16.7    1
-7:00    13:42   3
-1       4:15.3  2
-12:00.1         2
-`;
   const str = `\
 #127   #170    0
 #360   #400    1
