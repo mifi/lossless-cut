@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { getReadIntervalsArgs, parseFfprobePackets, parseStartTime } from './frames';
+import { adjustCutTimes, getReadIntervalsArgs, parseFfprobePackets, parseStartTime } from './frames';
 
 
 test('parseStartTime', () => {
@@ -36,4 +36,24 @@ test('parseFfprobePackets', () => {
 
   expect(parseFfprobePackets({ packets, startTime: 0 })[0]!.time).toBe(6.4);
   expect(parseFfprobePackets({ startTime: 0 })).toStrictEqual([]);
+});
+
+test('adjustCutTimes', () => {
+  const adjust = (fps: number, cutFromAdjustmentFrames: number, cutToAdjustmentFrames: number) => {
+    const { cutFromWithAdjustment, cutDuration } = adjustCutTimes({ cutFrom: 2, cutTo: 4, cutFromAdjustmentFrames, cutToAdjustmentFrames, frameDuration: 1 / fps });
+    return [cutFromWithAdjustment.toFixed(6), cutDuration.toFixed(6)];
+  };
+
+  expect(adjust(30, 0, 0)).toStrictEqual(['2.000000', '2.000000']);
+  // the length of the shift depends on the frame rate
+  expect(adjust(24, 3, 0)).toStrictEqual(['2.125000', '1.875000']);
+  expect(adjust(60, 3, 0)).toStrictEqual(['2.050000', '1.950000']);
+  expect(adjust(60, 0, -3)).toStrictEqual(['2.000000', '1.950000']);
+
+  // never negative or 0
+  expect(adjust(4, 5, -5)).toStrictEqual(['3.250000', '0.033333']);
+  expect(adjust(60, 10, -120)).toStrictEqual(['2.166667', '0.016667']);
+
+  // a frame that is longer than the segment must not make the segment longer
+  expect(adjust(0.1, 0, 0)).toStrictEqual(['2.000000', '2.000000']);
 });
