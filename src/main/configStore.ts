@@ -127,6 +127,7 @@ const defaults: Config = {
   avoidNegativeTs: 'make_zero',
   hideNotifications: undefined,
   hideOsNotifications: undefined,
+  highlightWindowWhenFinished: false,
   autoLoadTimecode: false,
   segmentsToChapters: false,
   simpleMode: true,

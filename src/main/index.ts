@@ -459,6 +459,15 @@ function quitApp() {
 
 const setProgressBar = (v: number) => mainWindow?.setProgressBar(v);
 
+// Lets the window ask for attention (e.g. highlighted in the taskbar) until the user comes back to it
+function highlightWindow() {
+  if (!mainWindow || mainWindow.isFocused()) return;
+  // `flashFrame` does nothing on Wayland. The closest thing there is to ask for the focus (xdg-activation).
+  // The compositor then usually marks the window as urgent. On X11, this would really take the focus.
+  if (electron.app.commandLine.getSwitchValue('ozone-platform') === 'wayland') mainWindow.focus();
+  else mainWindow.flashFrame(true);
+}
+
 function sendOsNotification(options: NotificationConstructorOptions) {
   if (!Notification.isSupported()) return;
   const notification = new Notification(options);
@@ -475,6 +484,7 @@ const remoteApi = {
   focusWindow,
   quitApp,
   setProgressBar,
+  highlightWindow,
   sendOsNotification,
   writeClipboardText: (text: string) => electron.clipboard.writeText(text),
   readClipboardText: () => electron.clipboard.readText(),
