@@ -260,6 +260,9 @@ export function parsePbf(buf: Buffer) {
 type XmlList<T> = T | T[] | undefined;
 const xmlList = <T>(value: XmlList<T>): T[] => (value == null ? [] : [value].flat() as T[]);
 
+// ntsc is TRUE or FALSE, but XMLParser converts lowercase true/false to a boolean
+interface XmemlRate { timebase?: number, ntsc?: string | boolean }
+
 // https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/FinalCutPro_XML/VersionsoftheInterchangeFormat/VersionsoftheInterchangeFormat.html
 export function parseXmeml(xmlStr: string) {
   // eslint-disable-next-line unicorn-js/prefer-single-object-destructuring -- TODO fix (new rule in @mifi/lint-config)
@@ -284,9 +287,20 @@ export function parseXmeml(xmlStr: string) {
   }
 
   // todo
-  const mainTrack: { clipitem?: XmlList<{ in: number, out: number, rate: { timebase: number } }> } = Array.isArray(sequence.media.video.track) ? sequence.media.video.track[0] : sequence.media.video.track;
+  const mainTrack: { clipitem?: XmlList<{ in: number, out: number, rate?: XmemlRate }> } = Array.isArray(sequence.media.video.track) ? sequence.media.video.track[0] : sequence.media.video.track;
 
-  return xmlList(mainTrack.clipitem).map((item) => ({ start: item.in / item.rate.timebase, end: item.out / item.rate.timebase }));
+  return xmlList(mainTrack.clipitem).map((item) => {
+    // clips without their own rate inherit the rate of the sequence
+    const rate = [item.rate, sequence.rate as XmemlRate | undefined].find((r) => r?.timebase != null && r.timebase > 0);
+    if (rate?.timebase == null) throw new Error('No <rate> with a valid <timebase> found');
+    const { timebase, ntsc } = rate;
+
+    // https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/FinalCutPro_XML/FrameRate/FrameRate.html
+    const isNtsc = String(ntsc).toUpperCase() === 'TRUE';
+    const getTime = (frames: number) => (isNtsc ? (frames * 1001) / (timebase * 1000) : frames / timebase);
+
+    return { start: getTime(item.in), end: getTime(item.out) };
+  });
 }
 
 export function parseFcpXml(xmlStr: string) {

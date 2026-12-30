@@ -219,6 +219,38 @@ it('parses xmeml with single clipitem', () => {
   expect(parseXmeml(xml)).toStrictEqual([{ start: 1, end: 3 }]);
 });
 
+describe('parseXmeml frame rates', () => {
+  const getRate = (timebase: number, ntsc?: string) => `<rate><timebase>${timebase}</timebase>${ntsc != null ? `<ntsc>${ntsc}</ntsc>` : ''}</rate>`;
+  const getClip = (inFrame: number, outFrame: number, rate = '') => `<clipitem>${rate}<in>${inFrame}</in><out>${outFrame}</out></clipitem>`;
+  const getXml = (clips: string, sequenceRate = '') => `<xmeml version="5"><sequence>${sequenceRate}<media><video><track>${clips}</track></video></media></sequence></xmeml>`;
+
+  // https://github.com/mifi/lossless-cut/issues/3414
+  it.each(['TRUE', 'true'])('uses the real frame rate when ntsc is %s', (ntsc) => {
+    expect(parseXmeml(getXml(getClip(1200, 1350, getRate(30, ntsc))))).toStrictEqual([{ start: 40.04, end: 45.045 }]);
+  });
+
+  it.each(['FALSE', undefined])('uses the timebase as is when ntsc is %s', (ntsc) => {
+    expect(parseXmeml(getXml(getClip(1200, 1350, getRate(30, ntsc))))).toStrictEqual([{ start: 40, end: 45 }]);
+  });
+
+  // https://github.com/mifi/lossless-cut/issues/3413
+  it('uses the rate of the sequence for clips without a rate', () => {
+    const clips = `${getClip(14, 34)}${getClip(55, 80)}`;
+    expect(parseXmeml(getXml(clips, getRate(25, 'FALSE')))).toStrictEqual([{ start: 0.56, end: 1.36 }, { start: 2.2, end: 3.2 }]);
+    expect(parseXmeml(getXml(getClip(1200, 1350), getRate(30, 'TRUE')))).toStrictEqual([{ start: 40.04, end: 45.045 }]);
+  });
+
+  it('prefers the rate of the clip over the rate of the sequence', () => {
+    expect(parseXmeml(getXml(getClip(1200, 1350, getRate(30, 'TRUE')), getRate(25, 'FALSE')))).toStrictEqual([{ start: 40.04, end: 45.045 }]);
+    expect(parseXmeml(getXml(getClip(50, 100, getRate(25)), getRate(30, 'TRUE')))).toStrictEqual([{ start: 2, end: 4 }]);
+  });
+
+  it('throws when neither the clip nor the sequence has a usable rate', () => {
+    expect(() => parseXmeml(getXml(getClip(0, 30)))).toThrow('No <rate> with a valid <timebase> found');
+    expect(() => parseXmeml(getXml(getClip(0, 30, getRate(0))))).toThrow('No <rate> with a valid <timebase> found');
+  });
+});
+
 it('parses fcpxml with single asset-clip, whole second times and missing start', () => {
   const getXml = (assetClips: string) => `
   <fcpxml version="1.9">
