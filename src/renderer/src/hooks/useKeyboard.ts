@@ -28,7 +28,7 @@ const modifierMatches = (modifiers: Set<string>, bindingKeys: Set<string>, press
 export default ({ keyBindings, keyUpActions, getKeyboardAction, closeExportConfirm, exportConfirmOpen }: {
   keyBindings: KeyBinding[],
   keyUpActions: Record<string, () => void>,
-  getKeyboardAction: (action: KeyboardAction) => (() => boolean) | (() => void),
+  getKeyboardAction: (action: KeyboardAction) => (() => void) | undefined,
   exportConfirmOpen: boolean,
   closeExportConfirm: () => void,
 }) => {

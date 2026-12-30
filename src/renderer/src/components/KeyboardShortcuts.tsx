@@ -935,13 +935,13 @@ function KeyboardShortcutsDialog({
   setKeyBindings: Dispatch<SetStateAction<KeyBinding[]>>,
   resetKeyBindings: () => void,
   currentCutSeg: StateSegment | undefined,
-  getKeyboardAction: (action: KeyboardAction) => () => void,
+  getKeyboardAction: (action: KeyboardAction) => (() => void) | undefined,
 }) {
   const { t } = useTranslation();
 
   const handleTriggerActionClick = useCallback((action: KeyboardAction) => {
     onHide();
-    getKeyboardAction(action)();
+    getKeyboardAction(action)?.();
   }, [getKeyboardAction, onHide]);
 
 

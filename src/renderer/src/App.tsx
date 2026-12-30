@@ -2225,10 +2225,15 @@ function App() {
   }, [handleError]);
 
   // Runs the action from a keyboard shortcut (or the keyboard shortcuts dialog). It's not awaited there, so handle its errors here
-  const getKeyboardAction = useCallback((action: MainKeyboardAction) => () => {
-    (async () => {
-      await mainActions[action]();
-    })().catch(onMainActionError);
+  const getKeyboardAction = useCallback((action: MainKeyboardAction) => {
+    // undefined for an unknown action (e.g. a key binding from a newer version), so that the key is not handled
+    const fn = mainActions[action] as (() => unknown) | undefined;
+    if (fn == null) return undefined;
+    return () => {
+      (async () => {
+        await fn();
+      })().catch(onMainActionError);
+    };
   }, [mainActions, onMainActionError]);
 
   const keyUpActions = useMemo(() => {
