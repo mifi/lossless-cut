@@ -229,7 +229,8 @@ export function parseCuesheet(cuesheet: ICueSheet) {
   const { tracks } = cuesheet.files![0]!;
 
   function getTime(track: ITrack) {
-    const index = track.indexes![0];
+    // INDEX 01 is the start of the track, while INDEX 00 (optional) is the pregap before it
+    const index = track.indexes!.find(({ number }) => number === 1);
     if (!index) return undefined;
     const { time } = index;
     if (!time) return undefined;
