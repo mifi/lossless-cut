@@ -1,7 +1,7 @@
 import { it, describe, expect, test } from 'vitest';
 
 import type { Otio } from './edlFormats';
-import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
+import { finishLastCueTrack, parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
 import { readFixture, readFixtureBinary } from './test/util';
 import otioFixture from './test/fixtures/otio';
 
@@ -421,4 +421,21 @@ test('parseDjiGps2', () => {
 
 test('otio', () => {
   expect(parseOtio(otioFixture satisfies Otio)).toMatchSnapshot();
+});
+
+describe('finishLastCueTrack', () => {
+  it('closes only the final marker and preserves track metadata', () => {
+    const tracks = [{ start: 0, end: 1 }, { start: 1, name: 'Outro', tags: { performer: 'Artist' } }];
+    expect(finishLastCueTrack(tracks, 2)).toStrictEqual([tracks[0], { ...tracks[1], end: 2 }]);
+    expect(tracks[1]).not.toHaveProperty('end');
+  });
+
+  it.each([undefined, NaN, Infinity, 0, 0.5, 1])('leaves a marker for unsuitable duration %s', (duration) => {
+    expect(finishLastCueTrack([{ start: 1 }], duration)).toStrictEqual([{ start: 1 }]);
+  });
+
+  it('preserves empty lists and explicit end times', () => {
+    expect(finishLastCueTrack([], 2)).toStrictEqual([]);
+    expect(finishLastCueTrack([{ start: 0, end: 1 }], 2)).toStrictEqual([{ start: 0, end: 1 }]);
+  });
 });
