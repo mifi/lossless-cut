@@ -175,7 +175,9 @@ A video’s rotation is just metadata stored in its file. A file can only have a
 
 ## Extract single track as format
 
-When you use the Tracks panel to extract a single track as a file, e.g. a subtitle, a default format will be automatically chosen. For example for subtitle, it will output an `.mks`. If you want a different output format, you can instead disable all tracks except the single track you want to extract, then close the Tracks panel, the choose the output format, (e.g. `srt`) and then perform an export.
+In the **Tracks** panel, choose **Extract this track as file** from the track's menu to save a single track without changing its codec. LosslessCut chooses the file format automatically. For example, SubRip is saved as `.srt`, `mov_text` as a subtitle-only `.mp4`, and PGS as `.mks`.
+
+To export the track in another compatible format, disable all other tracks, close the **Tracks** panel, choose the **Output container format**, and export. For compatible text subtitles, choose `srt` to create a separate subtitle file. Image-based subtitles such as PGS require optical character recognition (OCR) outside LosslessCut to produce text.
 
 ## Translation is missing
 
