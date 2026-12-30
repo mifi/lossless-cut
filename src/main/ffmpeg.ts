@@ -112,14 +112,8 @@ function handleProgress(
   });
 }
 
-function getExecaOptions<T extends ExecaOptions>({ env, cancelSignal, ...rest }: T) {
-  // This is a ugly hack to please execa which expects cancelSignal to be a prototype of AbortSignal
-  // however this gets lost during @electron/remote passing
-  // https://github.com/sindresorhus/execa/blob/c8cff27a47b6e6f1cfbfec2bf7fa9dcd08cefed1/lib/terminate/cancel.js#L5
-  if (cancelSignal != null) Object.setPrototypeOf(cancelSignal, new AbortController().signal);
-
+function getExecaOptions<T extends ExecaOptions>({ env, ...rest }: T) {
   const execaOptions: Pick<ExecaOptions, 'env'> = {
-    ...(cancelSignal != null && { cancelSignal }),
     ...rest,
     env: {
       ...env,
@@ -140,12 +134,20 @@ function getExecaBufferOptions(opts: ExecaOptions = {}) {
 }
 
 // todo collect warnings from ffmpeg output and show them after export? example: https://github.com/mifi/lossless-cut/issues/1469
-function runFfmpegProcess(args: readonly string[], customExecaOptions?: ExecaOptions, additionalOptions?: { logCli?: boolean }) {
+function runFfmpegProcess(args: readonly string[], customExecaOptions?: Omit<ExecaOptions, 'cancelSignal'>, additionalOptions?: {
+  logCli?: boolean | undefined,
+  /**
+  Gets called with a function that aborts the process.
+  Because an AbortSignal can't be passed from the renderer through @electron/remote: it arrives as a plain object, and its methods get called with the wrong `this`.
+  */
+  setAbort?: ((abort: () => void) => void) | undefined,
+}) {
   const ffmpegPath = getFfmpegPath();
-  const { logCli = true } = additionalOptions ?? {};
+  const { logCli = true, setAbort } = additionalOptions ?? {};
   if (logCli) logger.info(getFfCommandLine('ffmpeg', args));
 
   const abortController = new AbortController();
+  setAbort?.(() => abortController.abort());
   const process = execa(ffmpegPath, args, getExecaBufferOptions({ ...customExecaOptions, cancelSignal: abortController.signal }));
 
   const wrapped = { process, abortController };

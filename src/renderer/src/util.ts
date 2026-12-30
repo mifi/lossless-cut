@@ -9,6 +9,7 @@ import confetti from 'canvas-confetti';
 import invariant from 'tiny-invariant';
 
 import { ffmpegExtractWindow } from './util/constants';
+import { hasMuxHeaderError } from './util/ffmpegErrors';
 import { appName } from '../../main/common';
 import type { EnableImportChapters, Html5ifyMode } from '../../common/types';
 import { UserFacingError } from '../errors';
@@ -312,7 +313,7 @@ export const isOutOfSpaceError = (err: InvariantExecaError) => (
 export const isMuxNotSupported = (err: InvariantExecaError) => (
   err.exitCode !== 0
   && err.stderr != null
-  && /Could not write header .*incorrect codec parameters .*Invalid argument/.test(getStdioString(err.stderr) ?? '')
+  && hasMuxHeaderError(getStdioString(err.stderr))
 );
 
 // https://stackoverflow.com/a/2450976/6519037

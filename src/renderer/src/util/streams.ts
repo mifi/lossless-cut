@@ -354,6 +354,11 @@ export function getKeyframeCutSeekCompensation({ formatName, streams, cutFrom }:
   return 3 / 23 + 0.001;
 }
 
+/** With smart cut and lossy mode, we only cut/encode *one* video stream, and copy all other non-video streams (no cover art) */
+export const getSmartCutStreams = <T extends Pick<FFprobeStream, 'index' | 'codec_type'>>(streams: T[], videoStreamIndex: number | undefined) => (
+  streams.filter((stream) => stream.index === videoStreamIndex || stream.codec_type !== 'video')
+);
+
 export const getAudioStreams = <T extends Pick<FFprobeStream, 'codec_type'>>(streams: T[]) => streams.filter((stream) => stream.codec_type === 'audio');
 export const getRealVideoStreams = <T extends Pick<FFprobeStream, 'codec_type' | 'disposition'>>(streams: T[]) => streams.filter((stream) => stream.codec_type === 'video' && !isStreamThumbnail(stream));
 export const getSubtitleStreams = <T extends Pick<FFprobeStream, 'codec_type'>>(streams: T[]) => streams.filter((stream) => stream.codec_type === 'subtitle');
