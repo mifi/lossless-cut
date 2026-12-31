@@ -50,6 +50,23 @@ export const getSegmentTags = (segment: { tags?: SegmentTags | undefined }) => (
 
 export const sortSegments = <T extends { start: number }>(segments: T[]) => sortBy(segments, 'start');
 
+// Shift a segment's start and/or end by the given amounts, clamped to the
+// file duration like safeSetCutSegments does. Returns undefined if the shift
+// would make the end land at or before the start, so the caller can reject
+// it instead of the segment silently becoming a marker and losing its end.
+export function shiftSegmentTimes<T extends SegmentBase>(segment: T, { startShift, endShift, fileDuration }: {
+  startShift?: number | undefined,
+  endShift?: number | undefined,
+  fileDuration?: number | undefined,
+}): T | undefined {
+  const clamp = (time: number) => Math.min(Math.max(time, 0), fileDuration ?? Infinity);
+  const start = clamp(segment.start + (startShift ?? 0));
+  if (segment.end == null) return { ...segment, start };
+  const end = clamp(segment.end + (endShift ?? 0));
+  if (end <= start) return undefined;
+  return { ...segment, start, end };
+}
+
 // https://stackoverflow.com/a/30472982/6519037
 export function partitionIntoOverlappingRanges<T extends SegmentBase>(array: T[]) {
   const [firstItem] = array;

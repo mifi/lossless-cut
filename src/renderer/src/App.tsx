@@ -93,7 +93,7 @@ import { askExtractFramesAsImages } from './dialogs/extractFrames';
 import type { CleanupChoicesType, OpenFileResponse } from './dialogs';
 import { askForOutDir, askForImportChapters, askForFileOpenAction, showDiskFull, showExportFailedDialog, showConcatFailedDialog, openYouTubeChaptersDialog, showRefuseToOverwrite, showOpenDialog, showMuxNotSupported, promptDownloadMediaUrl, showOutputNotWritable, deleteFiles, mustDisallowVob, toastError } from './dialogs';
 import { openSendReportDialog } from './reporting';
-import { sortSegments, convertSegmentsToChaptersWithGaps, hasAnySegmentOverlap, isDurationValid, getPlaybackAction, getSegmentTags, filterNonMarkers, isInitialSegment, getExtractedFramesSegPrefix } from './segments';
+import { sortSegments, convertSegmentsToChaptersWithGaps, hasAnySegmentOverlap, isDurationValid, getPlaybackAction, getSegmentTags, filterNonMarkers, isInitialSegment, getExtractedFramesSegPrefix, shiftSegmentTimes } from './segments';
 import type { GenerateMergedOutFileNamesParams, GeneratedOutFileNames } from './util/outputNameTemplate';
 import { generateCutFileNames as generateCutFileNamesRaw, generateCutMergedFileNames as generateCutMergedFileNamesRaw, generateMergedFileNames as generateMergedFileNamesRaw, defaultCutFileTemplate, defaultCutMergedFileTemplate, defaultMergedFileTemplate } from './util/outputNameTemplate';
 import { rightBarWidth, leftBarWidth, ffmpegExtractWindow, zoomMax } from './util/constants';
@@ -1306,16 +1306,11 @@ function App() {
 
     const { startShift, endShift } = shift;
     await modifySelectedSegmentTimes((segment) => {
-      const newSegment = { ...segment };
-      if (startShift != null) {
-        newSegment.start += startShift;
-      }
-      if (endShift != null && newSegment.end != null) {
-        newSegment.end += endShift;
-      }
-      return newSegment;
+      const shifted = shiftSegmentTimes(segment, { startShift, endShift, fileDuration });
+      if (shifted == null) throw new UserFacingError(i18n.t('Segment start time must precede end time'));
+      return shifted;
     });
-  }, [modifySelectedSegmentTimes, openShiftSegmentsDialog, parseTimecode, timecodePlaceholder]);
+  }, [modifySelectedSegmentTimes, openShiftSegmentsDialog, parseTimecode, timecodePlaceholder, fileDuration]);
 
   const captureSnapshotToClipboard = useCallback(async () => {
     if (!filePath || workingRef.current) return;
