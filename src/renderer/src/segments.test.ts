@@ -1,6 +1,6 @@
 import { test, it, expect, describe } from 'vitest';
 
-import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments } from './segments';
+import { convertSegmentsToChaptersWithGaps, partitionIntoOverlappingRanges, formatSegNum, getExtractedFramesSegPrefix, combineOverlappingSegments, invertSegments, shiftSegmentTimes } from './segments';
 
 it('converts segments to chapters with gaps', () => {
   expect(convertSegmentsToChaptersWithGaps([
@@ -243,5 +243,36 @@ describe('combineOverlappingSegments', () => {
     ];
 
     expect(combineOverlappingSegments(segments)).toMatchSnapshot();
+  });
+});
+
+describe('shiftSegmentTimes', () => {
+  it('shifts start and end', () => {
+    expect(shiftSegmentTimes({ start: 0, end: 22.477 }, { startShift: 5, fileDuration: 30 })).toEqual({ start: 5, end: 22.477 });
+    expect(shiftSegmentTimes({ start: 0, end: 22.477 }, { endShift: -2, fileDuration: 30 })).toEqual({ start: 0, end: 20.477 });
+    expect(shiftSegmentTimes({ start: 0, end: 22.477 }, { startShift: 5, endShift: 5, fileDuration: 30 })).toEqual({ start: 5, end: 27.477 });
+  });
+
+  it('rejects a shift that moves the start past the end', () => {
+    expect(shiftSegmentTimes({ start: 0, end: 22.477 }, { startShift: 25, fileDuration: 30 })).toBeUndefined();
+    expect(shiftSegmentTimes({ start: 0, end: 22.477 }, { startShift: 22.477, fileDuration: 30 })).toBeUndefined();
+  });
+
+  it('rejects a shift that moves the end before the start', () => {
+    expect(shiftSegmentTimes({ start: 10, end: 22.477 }, { endShift: -25, fileDuration: 30 })).toBeUndefined();
+  });
+
+  it('rejects a shift that clamps both times to the end of the file', () => {
+    expect(shiftSegmentTimes({ start: 0, end: 22.477 }, { startShift: 100, endShift: 100, fileDuration: 30 })).toBeUndefined();
+    expect(shiftSegmentTimes({ start: 0, end: 22.477 }, { startShift: 100, fileDuration: 30 })).toBeUndefined();
+  });
+
+  it('clamps to the file bounds without collapsing the segment', () => {
+    expect(shiftSegmentTimes({ start: 0, end: 22.477 }, { startShift: -5, endShift: 100, fileDuration: 30 })).toEqual({ start: 0, end: 30 });
+  });
+
+  it('shifts markers without giving them an end', () => {
+    expect(shiftSegmentTimes({ start: 10 }, { startShift: 25, fileDuration: 30 })).toEqual({ start: 30 });
+    expect(shiftSegmentTimes({ start: 10 }, { endShift: 5, fileDuration: 30 })).toEqual({ start: 10 });
   });
 });
