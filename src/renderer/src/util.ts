@@ -3,12 +3,12 @@ import pMap from 'p-map';
 import prettyBytes from 'pretty-bytes';
 import sortBy from 'lodash/sortBy';
 import type { Options } from 'p-retry';
-import pRetry from 'p-retry';
 import type { ExecaError } from 'execa';
 import confetti from 'canvas-confetti';
 import invariant from 'tiny-invariant';
 
 import { ffmpegExtractWindow } from './util/constants';
+import { fsOperationWithRetry } from './util/fsOperationWithRetry';
 import { appName } from '../../main/common';
 import type { EnableImportChapters, Html5ifyMode } from '../../common/types';
 import { UserFacingError } from '../errors';
@@ -25,6 +25,7 @@ const appVersion = app.getVersion();
 const appPath = app.getAppPath();
 
 export { isWindows, isMac, appVersion, appPath };
+export { fsOperationWithRetry, testFailFsOperation } from './util/fsOperationWithRetry';
 
 
 export const trashFile = async (path: string) => ipcRenderer.invoke('tryTrashItem', path);
@@ -112,25 +113,6 @@ export async function getPathReadAccessError(pathIn: string) {
   } catch (err) {
     return err instanceof Error && 'code' in err && typeof err.code === 'string' ? err.code : undefined;
   }
-}
-
-// export const testFailFsOperation = isDev;
-export const testFailFsOperation = false;
-
-// Retry because sometimes write operations fail on windows due to the file being locked for various reasons (often anti-virus) #272 #1797 #1704
-export async function fsOperationWithRetry<T>(operation: () => Promise<T>, { signal, retries = 10, minTimeout = 100, maxTimeout = 2000, ...opts }: Options & { retries?: number | undefined, minTimeout?: number | undefined, maxTimeout?: number | undefined } = {}): Promise<T> {
-  return pRetry<T>(async () => {
-    if (testFailFsOperation && Math.random() > 0.3) throw Object.assign(new Error('test delete failure'), { code: 'EPERM' });
-    return operation();
-  }, {
-    retries,
-    signal,
-    minTimeout,
-    maxTimeout,
-    // mimic fs.rm `maxRetries` https://nodejs.org/api/fs.html#fspromisesrmpath-options
-    shouldRetry: (err) => err instanceof Error && 'code' in err && typeof err.code === 'string' && ['EBUSY', 'EMFILE', 'ENFILE', 'EPERM'].includes(err.code),
-    ...opts,
-  });
 }
 
 // example error: index-18074aaf.js:166 Failed to delete C:\Users\USERNAME\Desktop\RC\New folder\2023-12-27 21-45-22 (GMT p5)-merged-1703933052361-00.01.04.915-00.01.07.424-seg1.mp4 Error: EPERM: operation not permitted, unlink 'C:\Users\USERNAME\Desktop\RC\New folder\2023-12-27 21-45-22 (GMT p5)-merged-1703933052361-00.01.04.915-00.01.07.424-seg1.mp4'

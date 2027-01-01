@@ -34,7 +34,11 @@ export default ({ autoSaveProjectFile, storeProjectInWorkingDir, filePath, custo
   // eslint-disable-next-line @eslint-react/naming-convention-ref-name -- TODO fix (new rule in @mifi/lint-config)
   const lastSaveOperation = useRef<typeof debouncedSaveOperation>(undefined);
 
-  const save = useCallback(async (saveOperation: typeof debouncedSaveOperation) => {
+  // Saves are triggered from two effects below, so queue them, so that they never run concurrently (and the "unchanged" check sees the result of the previous save)
+  // eslint-disable-next-line @eslint-react/naming-convention-ref-name -- TODO fix (new rule in @mifi/lint-config)
+  const saveQueue = useRef(Promise.resolve());
+
+  const saveNow = useCallback(async (saveOperation: typeof debouncedSaveOperation) => {
     try {
       if (!autoSaveProjectFile
         || saveOperation?.filePath == null
@@ -59,6 +63,11 @@ export default ({ autoSaveProjectFile, storeProjectInWorkingDir, filePath, custo
       console.error('Failed to save project file', err);
     }
   }, [autoSaveProjectFile]);
+
+  const save = useCallback((saveOperation: typeof debouncedSaveOperation) => {
+    // never let the chain reject, or else all later saves would be skipped
+    saveQueue.current = saveQueue.current.then(async () => saveNow(saveOperation)).catch((err: unknown) => console.error('Project file save failed', err));
+  }, [saveNow]);
 
   useEffect(() => {
     save(debouncedSaveOperation);
