@@ -2,10 +2,18 @@
 import { describe, expect, test } from 'vitest';
 import { join, resolve, sep } from 'node:path';
 
-import { parseCliKeyboardActionArgs, parseSettingsJson, resolveCliFileArgs } from './util.ts';
+import { parseCliArgs, parseCliKeyboardActionArgs, parseSettingsJson, resolveCliFileArgs } from './util.ts';
 
 // build platform-native absolute paths so the test also passes on Windows
 const cwd = resolve('/home/user/videos');
+
+describe('parseCliArgs', () => {
+  test('recognizes --version without consuming a positional file argument', () => {
+    expect(parseCliArgs(['LosslessCut', '--version', 'video.mp4'])).toMatchObject({ version: true, _: ['video.mp4'] });
+    expect(parseCliArgs(['electron', '.', '--version'], true)).toMatchObject({ version: true, _: [] });
+    expect(parseCliArgs(['LosslessCut', '--', '--version'])['version']).toBeUndefined();
+  });
+});
 
 describe('resolveCliFileArgs', () => {
   test('resolves relative file args against the given cwd (#1571)', () => {

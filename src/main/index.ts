@@ -8,7 +8,6 @@ import type { BrowserWindowConstructorOptions, NotificationConstructorOptions } 
 import i18n from 'i18next';
 // eslint-disable-next-line import-js/no-extraneous-dependencies
 import debounce from 'lodash/debounce.js';
-import yargsParser from 'yargs-parser';
 import JSON5 from 'json5';
 import remote from '@electron/remote/main/index.js';
 import { readFile, stat } from 'node:fs/promises';
@@ -27,7 +26,7 @@ import mitt from 'mitt';
 import logger from './logger.js';
 import menu from './menu.js';
 import * as configStore from './configStore.js';
-import { isLinux, isWindows, isMac, platform, arch, pathExists, resolveCliFileArgs, parseCliKeyboardActionArgs, parseSettingsJson } from './util.js';
+import { isLinux, isWindows, isMac, platform, arch, pathExists, resolveCliFileArgs, parseCliArgs, parseCliKeyboardActionArgs, parseSettingsJson } from './util.js';
 import { appName } from './common.js';
 import attachContextMenu from './contextMenu.js';
 import HttpServer from './httpServer.js';
@@ -255,22 +254,6 @@ async function changeLanguage(language: string | null) {
 function openFilesEventually(paths: string[]) {
   if (rendererReady) openFiles(paths);
   else filesToOpen = paths;
-}
-
-// https://github.com/electron/electron/issues/3657
-// https://github.com/mifi/lossless-cut/issues/357
-// https://github.com/mifi/lossless-cut/issues/639
-// https://github.com/mifi/lossless-cut/issues/591
-function parseCliArgs(rawArgv = process.argv) {
-  const ignoreFirstArgs = process.defaultApp ? 2 : 1;
-  // production: First arg is the LosslessCut executable
-  // dev: First 2 args are electron and the index.js
-  const argsWithoutAppName = rawArgv.length > ignoreFirstArgs ? rawArgv.slice(ignoreFirstArgs) : [];
-
-  return yargsParser(argsWithoutAppName, {
-    boolean: ['disable-networking'],
-    string: ['settings-json', 'config-dir', 'lossy-mode', 'keyboard-action'],
-  });
 }
 
 const argv = parseCliArgs();
@@ -523,6 +506,10 @@ ipcMain.handle('__electron_rpc__', async (_event, method: keyof RemoteApi, args:
   return fn(...args);
 });
 
-// cannot top level await because app.whenReady will hang forever
-// eslint-disable-next-line unicorn/prefer-top-level-await
-init();
+if (argv['version']) {
+  process.stdout.write(`${app.getVersion()}\n`, () => app.exit(0));
+} else {
+  // cannot top level await because app.whenReady will hang forever
+  // eslint-disable-next-line unicorn/prefer-top-level-await
+  init();
+}

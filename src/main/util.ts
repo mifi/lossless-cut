@@ -2,6 +2,7 @@ import { access, constants } from 'node:fs/promises';
 import os from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
 import JSON5 from 'json5';
+import yargsParser from 'yargs-parser';
 import { z } from 'zod';
 
 import { configSchema, openFilesActionArgsSchema } from '../common/types.js';
@@ -20,6 +21,18 @@ export async function pathExists(path: string) {
   } catch {
     return false;
   }
+}
+
+// https://github.com/electron/electron/issues/3657
+// https://github.com/mifi/lossless-cut/issues/357
+// https://github.com/mifi/lossless-cut/issues/639
+// https://github.com/mifi/lossless-cut/issues/591
+export function parseCliArgs(rawArgv = process.argv, defaultApp = process.defaultApp) {
+  // Unpackaged runs have both the Electron executable and app path in argv.
+  return yargsParser(rawArgv.slice(defaultApp ? 2 : 1), {
+    boolean: ['disable-networking', 'version'],
+    string: ['settings-json', 'config-dir', 'lossy-mode', 'keyboard-action'],
+  });
 }
 
 // File args forwarded from a second instance are relative to *its* cwd, not ours

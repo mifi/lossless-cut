@@ -44,6 +44,7 @@ LosslessCut --settings-json '{customFfPath:"/path/to/folder/containing/ffmpeg_an
 
 ## Other options
 
+- `--version` Print the LosslessCut version and exit without opening the app.
 - `--locales-path` Customise path to locales (useful for [translators](translation.md)).
 - `--disable-networking` Make app completely offline (see [#1418](https://github.com/mifi/lossless-cut/issues/1418)).
 - `--http-api` Start the [HTTP server with an API](api.md) to control LosslessCut, optionally specifying a port (default `8080`).
