@@ -60,7 +60,7 @@ LosslessCut default project file `.llc` is in a JSON5 format. It contains inform
 
 ### TSV files
 
-Same as CSV but `<tab>` instead.
+Use **File → Import project → Timestamps (TSV/TXT)** to import tab-separated segments from a `.tsv` or `.txt` file. The columns follow the CSV layout above. You can also import the output of **Export project → Timestamps (TSV/TXT)**, which uses `HH:MM:SS.mmm` timestamps.
 
 ## More
 

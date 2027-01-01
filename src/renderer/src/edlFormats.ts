@@ -9,7 +9,7 @@ import sortBy from 'lodash/sortBy';
 import type { ICueSheet, ITrack } from 'cue-parser/lib/types';
 import { z } from 'zod';
 
-import { formatDuration } from './util/duration';
+import { formatDuration, parseDuration } from './util/duration';
 import { invertSegments, sortSegments } from './segments';
 import type { GetFrameCount, SegmentBase, SegmentTags } from './types';
 import parseCmx3600 from './cmx3600';
@@ -55,9 +55,7 @@ const csvHeader = [
   'Name',
 ] as const;
 
-export function parseCsv(csvStr: string, parseTimeFn: (a: string) => number | undefined) {
-  const rows: string[][] = csvParse(csvStr, {});
-
+function parseSegmentRows(rows: string[][], parseTimeFn: (a: string) => number | undefined) {
   if (rows.length === 0) throw new UserFacingError(i18n.t('No rows found'));
   invariant(rows.every((row) => row.length > 0), 'One row had no columns.');
 
@@ -101,6 +99,21 @@ export function parseCsv(csvStr: string, parseTimeFn: (a: string) => number | un
   }
 
   return mapped;
+}
+
+export function parseCsv(csvStr: string, parseTimeFn: (a: string) => number | undefined) {
+  return parseSegmentRows(csvParse(csvStr, {}), parseTimeFn);
+}
+
+export function parseTsv(text: string) {
+  // Let the parser remove the BOM. Trimming would drop leading or trailing empty columns.
+  return parseSegmentRows(csvParse(text, { delimiter: '\t', bom: true }), (value) => {
+    const time = value.trim();
+    if (time === '') return undefined;
+    const seconds = /\s/.test(time) ? undefined : parseDuration(time);
+    if (seconds == null || !Number.isFinite(seconds)) throw new UserFacingError(i18n.t('Invalid start or end value. Must contain a number of seconds'));
+    return seconds;
+  });
 }
 
 export async function parseCutlist(clStr: string) {
