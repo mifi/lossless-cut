@@ -4096,6 +4096,7 @@ __metadata:
     starlight-links-validator: "npm:^0.27.0"
     typescript: "npm:~6.0.3"
     unist-util-visit: "npm:^5.1.0"
+    vibegarden: "npm:^0.6.23"
     wrangler: "npm:^4.165.0"
   languageName: unknown
   linkType: soft
@@ -6264,7 +6265,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"typescript@npm:~6.0.3":
+"typescript@npm:^6.0.3, typescript@npm:~6.0.3":
   version: 6.0.3
   resolution: "typescript@npm:6.0.3"
   bin:
@@ -6274,7 +6275,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"typescript@patch:typescript@npm%3A~6.0.3#optional!builtin<compat/typescript>":
+"typescript@patch:typescript@npm%3A^6.0.3#optional!builtin<compat/typescript>, typescript@patch:typescript@npm%3A~6.0.3#optional!builtin<compat/typescript>":
   version: 6.0.3
   resolution: "typescript@patch:typescript@npm%3A6.0.3#optional!builtin<compat/typescript>::version=6.0.3&hash=5786d5"
   bin:
@@ -6595,6 +6596,17 @@ __metadata:
     "@types/unist": "npm:^3.0.0"
     vfile-message: "npm:^4.0.0"
   checksum: 10/a5a85293c9eb8787aa42e180edaef00c13199a493d6ed82fecf13ab29a68526850788e22434d77808ea6b17a74e03ff899b9b4711df5b9eee75afcddd7c2e1fb
+  languageName: node
+  linkType: hard
+
+"vibegarden@npm:^0.6.23":
+  version: 0.6.23
+  resolution: "vibegarden@npm:0.6.23"
+  dependencies:
+    typescript: "npm:^6.0.3"
+  bin:
+    vibegarden: bin/vibegarden.mjs
+  checksum: 10/c3d9904a967a14151fd8b52d7722af0b5765f4a4bcecfd89dc50e2bf5508dbe76f7499a05cabab6ab1e43e3e0669f9ebe27fa48dc8097abbb7dac07cef085b24
   languageName: node
   linkType: hard
 

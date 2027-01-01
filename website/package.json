@@ -30,6 +30,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "typescript": "~6.0.3",
+    "vibegarden": "^0.6.23",
     "wrangler": "^4.165.0"
   }
 }

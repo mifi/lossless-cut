@@ -5,6 +5,7 @@ import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
+import vibegarden from 'vibegarden/vite';
 
 import { remarkDocSlug, remarkRemoveDocTitle, remarkRepoLinks } from './src/lib/remarkDocs.ts';
 import { githubUrl, socialLinks } from './src/links.ts';
@@ -23,6 +24,7 @@ export default defineConfig({
   // the repo root (for files that this one doesn't include, like Astro's generated and virtual
   // modules), which extends packages that aren't installed when only the website is built.
   vite: {
+    plugins: [vibegarden()],
     resolve: { tsconfigPaths: false },
     build: { rolldownOptions: { tsconfig: fileURLToPath(new URL('tsconfig.json', import.meta.url)) } },
   },
