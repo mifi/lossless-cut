@@ -1,9 +1,10 @@
 import { it, describe, expect, test } from 'vitest';
 
 import type { Otio } from './edlFormats';
-import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2 } from './edlFormats';
+import { parseSrtToSegments, formatSrt, parseYouTube, formatYouTube, parseMplayerEdl, parseXmeml, parseFcpXml, parseCsv, parseCsvTime, getFrameValParser, formatCsvFrames, getFrameCountRaw, parsePbf, parseDvAnalyzerSummaryTxt, parseCutlist, parseDjiGps1, parseOtio, parseDjiGps2, parseMatroskaChapters, formatMatroskaChapters } from './edlFormats';
 import { readFixture, readFixtureBinary } from './test/util';
 import otioFixture from './test/fixtures/otio';
+import { UserFacingError } from '../errors';
 
 
 const expectYouTube1 = [
@@ -421,4 +422,92 @@ test('parseDjiGps2', () => {
 
 test('otio', () => {
   expect(parseOtio(otioFixture satisfies Otio)).toMatchSnapshot();
+});
+
+describe('Matroska chapters XML', () => {
+  // made with: mkvmerge --chapters simple.txt + mkvextract chapters (MKVToolNix v82). Starts with a UTF-8 BOM, has no ChapterTimeEnd
+  it('parses mkvextract output', async () => {
+    expect(parseMatroskaChapters((await readFixture('matroska-chapters.xml')).trim())).toStrictEqual([
+      { start: 0, end: 10.5, name: 'Intro' },
+      { start: 10.5, end: 21.125, name: 'Main & "Part" <2>' },
+      { start: 21.125, end: undefined, name: 'Ending' },
+    ]);
+  });
+
+  // also accepted by mkvmerge, and covers: several editions, ChapterTimeEnd, unsorted and nested
+  // chapters, a disabled chapter, a chapter without a name, several languages and a numeric name
+  it('parses the default edition and its enabled top-level chapters', async () => {
+    expect(parseMatroskaChapters(await readFixture('matroska-chapters-editions.xml'))).toStrictEqual([
+      { start: 0, end: 5.25, name: 'Opening & titles' },
+      { start: 10, end: 20.5, name: '' },
+      { start: 20.5, end: 25, name: '2024' },
+    ]);
+  });
+
+  it('uses the first edition if none is marked as default', () => {
+    const xml = (editionFlag: string) => `<Chapters>
+      <EditionEntry><ChapterAtom><ChapterTimeStart>00:00:01.000</ChapterTimeStart></ChapterAtom></EditionEntry>
+      <EditionEntry>${editionFlag}<ChapterAtom><ChapterTimeStart>00:00:02.000</ChapterTimeStart></ChapterAtom></EditionEntry>
+    </Chapters>`;
+    expect(parseMatroskaChapters(xml(''))).toStrictEqual([{ start: 1, end: undefined, name: '' }]);
+    expect(parseMatroskaChapters(xml('<EditionFlagDefault>1</EditionFlagDefault>'))).toStrictEqual([{ start: 2, end: undefined, name: '' }]);
+  });
+
+  it('parses times with hours and fewer or no fractional digits', () => {
+    const xml = `<Chapters><EditionEntry>
+      <ChapterAtom><ChapterTimeStart>01:02:03</ChapterTimeStart><ChapterTimeEnd>1:02:04.123456789</ChapterTimeEnd></ChapterAtom>
+    </EditionEntry></Chapters>`;
+    expect(parseMatroskaChapters(xml)).toStrictEqual([{ start: 3723, end: 3724.123456789, name: '' }]);
+  });
+
+  it('handles an edition without chapters', () => {
+    expect(parseMatroskaChapters('<Chapters><EditionEntry></EditionEntry></Chapters>')).toStrictEqual([]);
+  });
+
+  it('rejects files that are not Matroska chapters', () => {
+    expect(() => parseMatroskaChapters('<xmeml version="4"></xmeml>')).toThrow(UserFacingError);
+    expect(() => parseMatroskaChapters('<Chapters><EditionEntry><ChapterAtom><ChapterTimeStart>12.5</ChapterTimeStart></ChapterAtom></EditionEntry></Chapters>')).toThrow(UserFacingError);
+  });
+
+  it('formats segments as chapters', () => {
+    expect(formatMatroskaChapters([
+      { start: 3723.5, end: 3725, name: 'Q&A <live> "1"' },
+      { start: 0, end: 1.25, name: 'Intro' },
+      { start: 2, name: '' },
+    ])).toBe(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Chapters SYSTEM "matroskachapters.dtd">
+<Chapters>
+  <EditionEntry>
+    <ChapterAtom>
+      <ChapterTimeStart>00:00:00.000000000</ChapterTimeStart>
+      <ChapterTimeEnd>00:00:01.250000000</ChapterTimeEnd>
+      <ChapterDisplay>
+        <ChapterString>Intro</ChapterString>
+        <ChapterLanguage>und</ChapterLanguage>
+      </ChapterDisplay>
+    </ChapterAtom>
+    <ChapterAtom>
+      <ChapterTimeStart>00:00:02.000000000</ChapterTimeStart>
+    </ChapterAtom>
+    <ChapterAtom>
+      <ChapterTimeStart>01:02:03.500000000</ChapterTimeStart>
+      <ChapterTimeEnd>01:02:05.000000000</ChapterTimeEnd>
+      <ChapterDisplay>
+        <ChapterString>Q&amp;A &lt;live&gt; &quot;1&quot;</ChapterString>
+        <ChapterLanguage>und</ChapterLanguage>
+      </ChapterDisplay>
+    </ChapterAtom>
+  </EditionEntry>
+</Chapters>
+`);
+  });
+
+  it('round trips segments through export and import', () => {
+    const segments = [
+      { start: 0, end: 10.5, name: 'Intro' },
+      { start: 12.04, end: 60, name: 'Ünïcödé & <tags>' },
+      { start: 60, end: 7384.123456789, name: '' },
+    ];
+    expect(parseMatroskaChapters(formatMatroskaChapters(segments))).toStrictEqual(segments);
+  });
 });

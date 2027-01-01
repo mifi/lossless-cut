@@ -314,6 +314,98 @@ export function parseFcpXml(xmlStr: string) {
   });
 }
 
+// Matroska chapter XML, as read and written by mkvmerge/mkvextract (MKVToolNix)
+// https://mkvtoolnix.download/doc/mkvmerge.html#mkvmerge.chapters
+// https://www.matroska.org/technical/chapters.html
+const matroskaChapterAtomSchema = z.object({
+  ChapterTimeStart: z.string(),
+  ChapterTimeEnd: z.string().optional(),
+  ChapterFlagEnabled: z.string().optional(),
+  ChapterDisplay: z.array(z.object({ ChapterString: z.string().optional() })).optional(),
+});
+
+const matroskaChaptersSchema = z.object({
+  Chapters: z.object({
+    // XMLParser returns an empty string for an empty element, e.g. <EditionEntry></EditionEntry>
+    EditionEntry: z.array(z.preprocess((value) => (value === '' ? {} : value), z.object({
+      EditionFlagDefault: z.string().optional(),
+      ChapterAtom: z.array(matroskaChapterAtomSchema).optional(),
+    }))),
+  }),
+});
+
+// e.g. "00:01:02.500000000". mkvmerge also accepts fewer fractional digits, or none
+function parseMatroskaTime(str: string) {
+  const match = /^(\d+):(\d{1,2}):(\d{1,2})(?:\.(\d{1,9}))?$/.exec(str.trim());
+  if (!match) throw new UserFacingError(i18n.t('Invalid chapter time: {{time}}', { time: str }));
+  const [, hours, minutes, seconds, fraction = '0'] = match;
+  return parseInt(hours!, 10) * 3600 + parseInt(minutes!, 10) * 60 + parseInt(seconds!, 10) + parseInt(fraction.padEnd(9, '0'), 10) / 1e9;
+}
+
+function formatMatroskaTime(seconds: number) {
+  const totalNs = Math.max(0, Math.round(seconds * 1e9));
+  const ns = totalNs % 1e9;
+  const totalSeconds = (totalNs - ns) / 1e9;
+  const pad = (n: number, length = 2) => String(n).padStart(length, '0');
+  return `${pad(Math.floor(totalSeconds / 3600))}:${pad(Math.floor(totalSeconds / 60) % 60)}:${pad(totalSeconds % 60)}.${pad(ns, 9)}`;
+}
+
+const escapeXml = (str: string) => str.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+
+export function parseMatroskaChapters(xmlStr: string): SegmentBase[] {
+  const xml = new XMLParser({
+    // keep values as strings: ChapterUIDs don't fit in a number, and a chapter could be named e.g. "2024"
+    parseTagValue: false,
+    isArray: (tagName) => ['EditionEntry', 'ChapterAtom', 'ChapterDisplay'].includes(tagName),
+  }).parse(xmlStr);
+  if (xml?.Chapters == null) throw new UserFacingError(i18n.t('Root element <Chapters> not found in file'));
+  const { Chapters: { EditionEntry: editions } } = matroskaChaptersSchema.parse(xml);
+
+  // A file can have several editions (alternative chapter lists). Use the default one, like players do, else the first
+  const edition = editions.find((e) => e.EditionFlagDefault === '1') ?? editions[0];
+
+  const chapters = sortSegments((edition?.ChapterAtom ?? [])
+    .filter((atom) => atom.ChapterFlagEnabled !== '0')
+    .map((atom) => ({
+      start: parseMatroskaTime(atom.ChapterTimeStart),
+      end: atom.ChapterTimeEnd != null ? parseMatroskaTime(atom.ChapterTimeEnd) : undefined,
+      name: atom.ChapterDisplay?.[0]?.ChapterString ?? '',
+    })));
+
+  // ChapterTimeEnd is optional (mkvextract usually leaves it out): a chapter then lasts until the next one starts
+  return chapters.map((chapter, i) => {
+    const nextStart = chapters[i + 1]?.start;
+    const end = chapter.end != null && chapter.end > chapter.start ? chapter.end : nextStart;
+    return { start: chapter.start, end: end != null && end > chapter.start ? end : undefined, name: chapter.name };
+  });
+}
+
+export function formatMatroskaChapters(segments: SegmentBase[]) {
+  const atoms = sortSegments(segments).map(({ start, end, name }) => [
+    '    <ChapterAtom>',
+    `      <ChapterTimeStart>${formatMatroskaTime(start)}</ChapterTimeStart>`,
+    ...(end != null ? [`      <ChapterTimeEnd>${formatMatroskaTime(end)}</ChapterTimeEnd>`] : []),
+    ...(name ? [
+      '      <ChapterDisplay>',
+      `        <ChapterString>${escapeXml(name)}</ChapterString>`,
+      '        <ChapterLanguage>und</ChapterLanguage>',
+      '      </ChapterDisplay>',
+    ] : []),
+    '    </ChapterAtom>',
+  ].join('\n'));
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE Chapters SYSTEM "matroskachapters.dtd">',
+    '<Chapters>',
+    '  <EditionEntry>',
+    ...atoms,
+    '  </EditionEntry>',
+    '</Chapters>',
+    '',
+  ].join('\n');
+}
+
 export function parseYouTube(str: string) {
   function parseLine(lineStr: string) {
     const timeParsed = parseTime(lineStr);
