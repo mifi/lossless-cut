@@ -125,7 +125,7 @@ import WhatsNew from './components/WhatsNew';
 import mainApi from './mainApi.js';
 import type { AppEvent } from '../../main/index.js';
 import { appName } from '../../main/common.js';
-import { parse as parsePath, join as pathJoin, basename, dirname } from './util/path';
+import { parse as parsePath, join as pathJoin, basename, dirname, extname } from './util/path';
 
 const { ipcRenderer, webUtils } = window.require('electron');
 const { lstat } = window.require('node:fs/promises');
@@ -1745,7 +1745,7 @@ function App() {
 
   const toggleKeyboardShortcuts = useCallback(() => setKeyboardShortcutsVisible((v) => !v), []);
 
-  const runAndReloadFile = useCallback(async ({ operation, loadingText, errorText = i18n.t('The operation failed'), nameSuffix }: { operation: (params: { filePath: string, outPath: string }) => Promise<string>, loadingText: string, errorText?: string, nameSuffix: string }) => {
+  const runAndReloadFile = useCallback(async ({ operation, loadingText, errorText = i18n.t('The operation failed'), nameSuffix, outExt }: { operation: (params: { filePath: string, outPath: string }) => Promise<string>, loadingText: string, errorText?: string, nameSuffix: string, outExt?: string | undefined }) => {
     if (!checkFileOpened() || workingRef.current) return;
     try {
       setWorking({ text: loadingText });
@@ -1753,7 +1753,7 @@ function App() {
       await withErrorHandling(async () => {
         invariant(fileFormat != null);
         invariant(filePath != null);
-        const ext = getOutFileExtension({ outFormat: fileFormat, filePath });
+        const ext = outExt ?? getOutFileExtension({ outFormat: fileFormat, filePath });
         const outPath = getSuffixedOutPath({ customOutDir, filePath, nameSuffix: `${nameSuffix}${ext}` });
         const newPath = await operation({ filePath, outPath });
         await transferTimestamps({ inPath: filePath, outPath, duration: undefined, treatInputFileModifiedTimeAsStart, treatOutputFileModifiedTimeAsStart });
@@ -1784,7 +1784,9 @@ function App() {
     },
     loadingText: i18n.t('Fixing file timestamps'),
     nameSuffix: 'timestamps',
-  }), [fixInvalidTimestamps, runAndReloadFile, showNotification]);
+    // A .m3u8 (HLS) input would otherwise make ffmpeg write a playlist and segments instead of one file
+    outExt: filePath != null && extname(filePath).toLowerCase() === '.m3u8' ? '.mp4' : undefined,
+  }), [filePath, fixInvalidTimestamps, runAndReloadFile, showNotification]);
 
   const tryDecimate = useCallback(async () => {
     if (!checkFileOpened()) return;
