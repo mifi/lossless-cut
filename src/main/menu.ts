@@ -207,6 +207,12 @@ export default ({ app, mainWindow, newVersion, isStoreBuild, openExternal }: {
           },
         },
         {
+          label: esc(t('Fix incorrect timestamps')),
+          click() {
+            mainWindow.webContents.send('fixInvalidTimestamps');
+          },
+        },
+        {
           label: esc(t('Decimate video')),
           click() {
             mainWindow.webContents.send('decimate');

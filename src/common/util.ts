@@ -6,6 +6,25 @@ export const parseFfprobeDuration = (durationStr: string | undefined) => (
 
 export const getHwaccelArgs = (hwaccel: FfmpegHwAccel) => (hwaccel !== 'none' ? ['-hwaccel', hwaccel] : []);
 
+// Regenerate timestamps for files with invalid or missing timestamps, e.g. to repair files that make ffmpeg fail with "Non-monotonous DTS"
+// https://github.com/mifi/lossless-cut/issues/2930
+export const getFixInvalidTimestampsArgs = ({ filePath, outPath }: { filePath: string, outPath: string }) => [
+  '-hide_banner',
+
+  // Input format flags: ignore the file's DTS and generate new timestamps
+  '-fflags', '+igndts+genpts',
+
+  '-i', filePath,
+
+  // https://github.com/mifi/lossless-cut/issues/1415
+  '-map_metadata', '0',
+  '-map', '0',
+  '-ignore_unknown',
+
+  '-c', 'copy',
+  '-y', outPath,
+];
+
 // Used to be 5, but we recently increased to 6 because https://github.com/mifi/lossless-cut/issues/2838
 // I don't remember why 5 was chosen initially, but if we don't truncate, ffmpeg can sometimes give an error when too many decimal places are used in the time argument, see:
 export const formatFfmpegNumber = (time: number) => time.toFixed(6);

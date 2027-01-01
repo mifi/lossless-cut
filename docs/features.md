@@ -72,6 +72,7 @@ Lossless cuts can only start at a keyframe, so a cut starts at the keyframe befo
 - Opens almost any format FFmpeg can read. Files that the built-in player can't play are played through FFmpeg automatically, while the export is still lossless from the original file.
 - Losslessly remux video/audio into a different container (file) format
 - Fix an incorrect file duration
+- Fix incorrect file timestamps (for example non-monotonic DTS)
 - Output file names from a customizable template
 - Take full-resolution snapshots from videos as JPEG/PNG (low or high quality), or copy them to the clipboard
 - Export ranges of video frames to images: every frame, every nth frame or second, at scene changes, or the best image every nth second

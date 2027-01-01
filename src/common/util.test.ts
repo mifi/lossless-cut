@@ -1,7 +1,7 @@
 // eslint-disable-next-line import-js/no-extraneous-dependencies
 import { describe, expect, test } from 'vitest';
 
-import { getFixChannelLayoutFilter, hasCustomChannelLayout, truncateFileName } from './util.js';
+import { getFixChannelLayoutFilter, getFixInvalidTimestampsArgs, hasCustomChannelLayout, truncateFileName } from './util.js';
 
 describe('hasCustomChannelLayout', () => {
   test('detects layouts that ffmpeg could not express natively', () => {
@@ -42,6 +42,22 @@ describe('getFixChannelLayoutFilter', () => {
   test('needs a channel count to build the map', () => {
     expect(getFixChannelLayoutFilter({ channels: undefined, channelLayout: '4 channels (UNSD+UNSD+UNSD+UNSD)' })).toBeUndefined();
     expect(getFixChannelLayoutFilter({ channels: 0, channelLayout: '4 channels (UNSD+UNSD+UNSD+UNSD)' })).toBeUndefined();
+  });
+});
+
+describe('getFixInvalidTimestampsArgs', () => {
+  test('regenerates timestamps from the input and stream-copies to the output', () => {
+    // -fflags is an input option, so it must come before -i to affect the input file
+    expect(getFixInvalidTimestampsArgs({ filePath: '/in/input.m3u8', outPath: '/out/output.mp4' })).toStrictEqual([
+      '-hide_banner',
+      '-fflags', '+igndts+genpts',
+      '-i', '/in/input.m3u8',
+      '-map_metadata', '0',
+      '-map', '0',
+      '-ignore_unknown',
+      '-c', 'copy',
+      '-y', '/out/output.mp4',
+    ]);
   });
 });
 
