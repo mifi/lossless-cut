@@ -10,7 +10,7 @@ import type { ICueSheet, ITrack } from 'cue-parser/lib/types';
 import { z } from 'zod';
 
 import { formatDuration } from './util/duration';
-import { invertSegments, sortSegments } from './segments';
+import { filterNonMarkers, invertSegments, isDurationValid, sortSegments } from './segments';
 import type { GetFrameCount, SegmentBase, SegmentTags } from './types';
 import parseCmx3600 from './cmx3600';
 import { UserFacingError } from '../errors';
@@ -195,22 +195,87 @@ export async function parseMplayerEdl(text: string) {
   return out;
 }
 
+const cmxFrameRates = [24000 / 1001, 24, 25, 30000 / 1001, 30, 48, 50, 60000 / 1001, 60];
+
+function getCmxFrameRate(fps: number | undefined) {
+  if (fps == null) return undefined;
+  // Also accept rates rounded to three decimal places (e.g. 23.976 or 29.97).
+  return cmxFrameRates.find((rate) => Math.abs(rate - fps) < 0.0005);
+}
+
+export function formatEdlCmx3600({ segments, fps, fileDuration, sourceFileName }: {
+  segments: SegmentBase[],
+  fps: number | undefined,
+  fileDuration?: number | undefined,
+  sourceFileName: string,
+}) {
+  const frameRate = getCmxFrameRate(fps);
+  if (frameRate == null) throw new UserFacingError(i18n.t('CMX 3600 export requires a supported video frame rate.'));
+
+  const keepSegments = filterNonMarkers(segments);
+  if (keepSegments.length === 0) throw new UserFacingError(i18n.t('No segments to export.'));
+  if (keepSegments.length > 999) throw new UserFacingError(i18n.t('CMX 3600 export supports up to 999 events.'));
+
+  const nominalFps = Math.round(frameRate);
+  const framesPerDay = 24 * 60 * 60 * nominalFps;
+  const sourceName = sourceFileName.replaceAll(/[\r\n\u{2028}\u{2029}]+/gu, ' ').trim();
+
+  function timecode(frame: number) {
+    const seconds = Math.floor(frame / nominalFps);
+    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60, frame % nominalFps]
+      .map((part) => String(part).padStart(2, '0')).join(':');
+  }
+
+  let recordIn = 0;
+  const events = keepSegments.map(({ start, end }, index) => {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) {
+      throw new UserFacingError(i18n.t('CMX 3600 EDL segments must have a valid start and end.'));
+    }
+    if (isDurationValid(fileDuration) && end > fileDuration) {
+      throw new UserFacingError(i18n.t('CMX 3600 EDL segments must be within the media duration.'));
+    }
+    const sourceIn = getFrameCountRaw(frameRate, start)!;
+    const sourceOut = getFrameCountRaw(frameRate, end)!;
+    if (sourceOut === sourceIn) throw new UserFacingError(i18n.t('A CMX 3600 EDL segment is shorter than one frame after rounding.'));
+
+    // Use the snapped source duration so source and record frame counts always agree.
+    const recordOut = recordIn + (sourceOut - sourceIn);
+    if (sourceOut >= framesPerDay || recordOut >= framesPerDay) {
+      throw new UserFacingError(i18n.t('CMX 3600 export requires all timecodes to be below 24 hours.'));
+    }
+
+    const eventNumber = String(index + 1).padStart(3, '0');
+    const times = [sourceIn, sourceOut, recordIn, recordOut].map((frame) => timecode(frame)).join(' ');
+    recordIn = recordOut;
+    const row = `${eventNumber}  AX       V     C        ${times}`;
+    return sourceName === '' ? row : `${row}\n* FROM CLIP NAME: ${sourceName}\n* FROM FILE: ${sourceName}`;
+  });
+
+  return `TITLE: ${sourceName || 'LosslessCut'}\nFCM: NON-DROP FRAME\n\n${events.join('\n\n')}\n`;
+}
+
 export async function parseEdlCmx3600(text: string, fps: number) {
   const cmx = parseCmx3600(text);
+  const frameRate = getCmxFrameRate(fps);
 
-  const parseTimecode = (t: string) => {
+  const parseTimecode = (t: string, nonDropFrame: boolean) => {
     const match = /^(\d+)[:;](\d+)[:;](\d+)[:;](\d+)$/.exec(t);
     invariant(match, `Invalid EDL line: ${t}`);
     const hours = parseInt(match[1]!, 10);
     const minutes = parseInt(match[2]!, 10);
     const seconds = parseInt(match[3]!, 10);
     const frames = parseInt(match[4]!, 10);
+    if (nonDropFrame && frameRate != null && !Number.isSafeInteger(frameRate) && !t.includes(';')) {
+      // Non-drop labels group frames at the nominal rate, even when playback is slower.
+      const wholeSeconds = hours * 3600 + minutes * 60 + seconds;
+      return getTimeFromFrameNum(frameRate, wholeSeconds * Math.round(frameRate) + frames);
+    }
     return Duration.fromObject({ hours, minutes, seconds: seconds + (frames / fps) }).as('seconds');
   };
 
   return cmx.events.map((event) => ({
-    start: parseTimecode(event.sourceIn),
-    end: parseTimecode(event.sourceOut),
+    start: parseTimecode(event.sourceIn, event.nonDropFrame),
+    end: parseTimecode(event.sourceOut, event.nonDropFrame),
     name: event.eventNumber,
     tags: { reel: event.reelNumber, trackType: event.trackType, transition: event.transition },
   }));
