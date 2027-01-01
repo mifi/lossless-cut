@@ -3,7 +3,7 @@ import i18n from 'i18next';
 import invariant from 'tiny-invariant';
 import { ZodError } from 'zod';
 
-import { parseSrtToSegments, formatSrt, parseCuesheet, parseXmeml, parseFcpXml, parseCsv, parseCutlist, parsePbf, parseEdl, formatCsvHuman, formatTsvHuman, formatCsvFrames, formatCsvSeconds, parseCsvTime, getFrameValParser, parseDvAnalyzerSummaryTxt, parseOtio } from './edlFormats';
+import { parseSrtToSegments, formatSrt, parseCuesheet, parseXmeml, parseFcpXml, parseCsv, parseCutlist, parsePbf, parseEdl, formatCsvHuman, formatTsvHuman, formatCsvFrames, formatCsvSeconds, formatFcpXml, parseCsvTime, getFrameValParser, parseDvAnalyzerSummaryTxt, parseOtio } from './edlFormats';
 import { askForYouTubeInput, showOpenDialog } from './dialogs';
 import { getOutPath } from './util';
 import type { EdlExportType, EdlFileType, EdlImportType, GetFrameCount, LlcProject, SegmentBase, StateSegment } from './types';
@@ -184,12 +184,14 @@ export async function askForEdlImport({ type, fps, fileDuration, defaultPath }: 
   return readEdlFile({ type, path: firstFilePath, fps });
 }
 
-export async function exportEdlFile({ type, cutSegments, customOutDir, filePath, getFrameCount }: {
+export async function exportEdlFile({ type, cutSegments, customOutDir, filePath, getFrameCount, fps, fileDuration }: {
   type: EdlExportType,
   cutSegments: StateSegment[],
   customOutDir?: string | undefined,
   filePath?: string | undefined,
   getFrameCount: GetFrameCount,
+  fps?: number | undefined,
+  fileDuration?: number | undefined,
 }) {
   invariant(filePath != null);
 
@@ -218,6 +220,11 @@ export async function exportEdlFile({ type, cutSegments, customOutDir, filePath,
       filters = [{ name: i18n.t('LosslessCut project'), extensions: [ext, 'llc'] }];
       break;
     }
+    case 'fcpxml': {
+      ext = 'fcpxml';
+      filters = [{ name: i18n.t('FCPXML files'), extensions: [ext] }];
+      break;
+    }
   }
 
   const defaultPath = getOutPath({ filePath, customOutDir, fileName: `${basename(filePath)}.${ext}` });
@@ -232,4 +239,5 @@ export async function exportEdlFile({ type, cutSegments, customOutDir, filePath,
   else if (type === 'csv-frames') await saveCsvFrames({ path: savePath, cutSegments, getFrameCount });
   else if (type === 'llc') await saveLlcProject({ savePath, mediaFilePath: filePath, cutSegments });
   else if (type === 'srt') await saveSrt(savePath, cutSegments);
+  else if (type === 'fcpxml') await writeFile(savePath, formatFcpXml({ cutSegments, fps, fileDuration, filePath, fileName: basename(filePath) }));
 }
