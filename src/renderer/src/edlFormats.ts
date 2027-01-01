@@ -447,7 +447,7 @@ export function parseSrt(text: string) {
     if (line === '') {
       flush();
     } else if (subtitleIndexAt != null && subtitleIndexAt > 0) {
-      const match = /^(\d+:\d+:\d+[,.]\d+\s+)-->(\s+\d+:\d+:\d+[,.]\d+)$/.exec(line);
+      const match = /^(\d+:\d+:\d+[,.]\d+\s+)-->(\s+\d+:\d+:\d+[,.]\d+)(?:\s+[A-Za-z]\d*:.*)?$/.exec(line);
       if (match) {
         const fixComma = (v: string | undefined) => v!.replaceAll(',', '.');
         start = parseTime(fixComma(match[1]))?.time;
