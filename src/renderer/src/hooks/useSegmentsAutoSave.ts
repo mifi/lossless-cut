@@ -11,10 +11,11 @@ import { errorToast } from '../swal';
 import i18n from '../i18n';
 
 
-export default ({ autoSaveProjectFile, storeProjectInWorkingDir, filePath, customOutDir, cutSegments }: {
+export default ({ autoSaveProjectFile, storeProjectInWorkingDir, filePath, openedProjectPath, customOutDir, cutSegments }: {
   autoSaveProjectFile: boolean,
   storeProjectInWorkingDir: boolean,
   filePath: string | undefined,
+  openedProjectPath: string | undefined,
   customOutDir: string | undefined,
   cutSegments: StateSegment[],
 }) => {
@@ -22,7 +23,8 @@ export default ({ autoSaveProjectFile, storeProjectInWorkingDir, filePath, custo
   // New LLC format can be stored along with input file or in working dir (customOutDir)
   const getEdlFilePath = useCallback((fp?: string, cod?: string) => getSuffixedOutPath({ customOutDir: cod, filePath: fp, nameSuffix: projectSuffix }), []);
   const getProjectFileSavePath = useCallback((storeProjectInWorkingDirIn: boolean) => getEdlFilePath(filePath, storeProjectInWorkingDirIn ? customOutDir : undefined), [getEdlFilePath, filePath, customOutDir]);
-  const projectFileSavePath = useMemo(() => getProjectFileSavePath(storeProjectInWorkingDir), [getProjectFileSavePath, storeProjectInWorkingDir]);
+  // If the user opened a project (.llc) file, save to that file, or else reopening it would lose the changes
+  const projectFileSavePath = useMemo(() => openedProjectPath ?? getProjectFileSavePath(storeProjectInWorkingDir), [getProjectFileSavePath, openedProjectPath, storeProjectInWorkingDir]);
 
   const currentSaveOperation = useMemo(() => {
     if (!projectFileSavePath) return undefined;
