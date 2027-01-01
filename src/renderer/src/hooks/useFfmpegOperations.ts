@@ -16,7 +16,7 @@ import type { AllFilesMeta, Chapter, CopyfileStreams, LiteFFprobeStream, ParamsB
 import type { LossyMode } from '../../../main';
 import { UserFacingError } from '../../errors';
 import mainApi from '../mainApi';
-import { formatFfmpegNumber, getFixChannelLayoutFilter, getHwaccelArgs, hasCustomChannelLayout } from '../../../common/util';
+import { formatFfmpegNumber, getFixChannelLayoutFilter, getFixInvalidTimestampsArgs, getHwaccelArgs, hasCustomChannelLayout } from '../../../common/util';
 import { join, resolve, dirname, extname } from '../util/path';
 
 const { writeFile, mkdir, access, constants: { W_OK } } = window.require('node:fs/promises');
@@ -995,6 +995,21 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
     return outPath;
   }, [appendFfmpegCommandLog]);
 
+  // https://github.com/mifi/lossless-cut/issues/2930
+  const fixInvalidTimestamps = useCallback(async ({ filePath: filePathArg, outPath, onProgress }: {
+    filePath: string,
+    outPath: string,
+    onProgress: (a: number) => void,
+  }) => {
+    const ffmpegArgs = getFixInvalidTimestampsArgs({ filePath: filePathArg, outPath });
+
+    appendFfmpegCommandLog(ffmpegArgs);
+    const result = await runFfmpegWithProgress({ ffmpegArgs, onProgress });
+    logStdoutStderr(result);
+
+    return outPath;
+  }, [appendFfmpegCommandLog]);
+
   // https://github.com/mifi/lossless-cut/issues/2111
   const decimate = useCallback(async ({ filePath: filePathArg, outPath, n, fps }: {
     n: number,
@@ -1173,7 +1188,7 @@ function useFfmpegOperations({ filePath, treatInputFileModifiedTimeAsStart, trea
   }, [extractAttachmentStreams, extractNonAttachmentStreams, filePath]);
 
   return {
-    cutMultiple, concatFiles, html5ify, html5ifyDummy, fixInvalidDuration, decimate, concatCutSegments, extractStreams, tryDeleteFiles,
+    cutMultiple, concatFiles, html5ify, html5ifyDummy, fixInvalidDuration, fixInvalidTimestamps, decimate, concatCutSegments, extractStreams, tryDeleteFiles,
   };
 }
 
